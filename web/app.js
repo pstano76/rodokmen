@@ -7,6 +7,7 @@ let osoby = []; // zoznam osôb zoradený podľa priezviska
 let ukazane = []; // osoby po hľadaní
 let vykreslene = 0;
 let otvorena = null; // číslo osoby na karte
+let kartaOsoby = null; // údaje osoby na karte
 let uvodnaOsoba = null; // na nej sa rodokmeň otvára
 let historia = {}; // popis kroku Späť a Znova
 let ziadost = 0; // poradie žiadostí o kartu, starú odpoveď zahodiť
@@ -379,6 +380,11 @@ async function prejdi(id) {
   ukazOsobu(id);
 }
 
+let polohaKarty = 0; // kde bola karta pred otvorením formulára
+
+/** Šípka hore ide rovno na zoznam. Po osobách sa vracia gesto Späť. */
+const naZoznam = () => history.go(1 - history.state.hlbka);
+
 async function ukazOsobu(id) {
   const moja = ++ziadost;
   let k;
@@ -389,8 +395,10 @@ async function ukazOsobu(id) {
   }
   if (moja !== ziadost || !strom || formular) return;
   // po zmene tej istej osoby ostať tam, kde človek bol
-  const poloha = id === otvorena && $("karta").querySelector(".hlavicka") ? $("karta").scrollTop : 0;
+  const poloha = id !== otvorena ? 0 : $("karta").querySelector(".hlavicka") ? $("karta").scrollTop : polohaKarty;
+  polohaKarty = 0;
   otvorena = id;
+  kartaOsoby = k;
   oznac();
   const tl = (znak, meno, klik, trieda = "") => p("button", { class: `ikona ${trieda}`, "aria-label": meno, title: meno, klik }, ikona(znak));
   const obsah = p("div", { class: "obsah" }, obsahKarty(k));
@@ -398,12 +406,12 @@ async function ukazOsobu(id) {
   $("karta").replaceChildren(
     p("div", { class: "hlava" },
       p("div", { class: "lista" },
-        tl("spat", "Späť", () => history.back(), "len-telefon"),
+        tl("spat", "Späť na zoznam", naZoznam, "len-telefon"),
         tl("panel", "Zoznam osôb", otvorPanel, "len-telefon"),
         p("span", { class: "vypln" }),
         tl("strom", "Strom", () => otvorStrom(id)),
         k.locked
-          ? tl("zamok", "Zamknutá osoba, odomknúť", () => zmenKartu("zamkni_osobu", { id, zamknuta: false }), "zamknute")
+          ? tl("zamok", "Osoba je zamknutá", () => ozvena("Osoba je zamknutá. Odomkneš ju v ponuke ⋮.", false), "zamknute")
           : tl("odomkni", "Odomknutá osoba, zamknúť", () => zmenKartu("zamkni_osobu", { id, zamknuta: true })),
         !k.locked && tl("uprav", "Úpravy osoby", () => ukony(k)),
         tl("ponuka", "Ponuka", ponuka, "len-telefon")),
@@ -482,18 +490,32 @@ function pribuzny(o, vztah) {
 }
 
 /** Koho k osobe pridať. Rodič sa ponúka, len kým niektorý chýba. */
-async function koho(k) {
+async function upravRodicov(k) {
+  if (!chybajuciRodic(k)) return vazby(k);
+  const v = await vyberMoznost("Rodičia", [{ ikona: "pridaj", text: "Pridať rodiča" }, { ikona: "vazby", text: "Rodinné väzby", popis: "Druh rodičovstva, odpojenie" }]);
+  if (v === 0) await koho(k, ["rodic"]);
+  else if (v === 1) await vazby(k);
+}
+
+async function koho(k, iba) {
   const rodic = chybajuciRodic(k);
   const ponuka = [
     ...(rodic ? [["rodic", rodic.sex === "Male" ? "Otec" : "Matka"]] : []), ["partner", "Partner"], ["dieta", "Dieťa"],
-    ["surodenec", "Súrodenec"], ...(vlastniRodicia(k).length ? [["nevlastny", "Nevlastný súrodenec"]] : [])];
+    ["surodenec", "Súrodenec"], ...(vlastniRodicia(k).length ? [["nevlastny", "Nevlastný súrodenec"]] : [])].filter(([druh]) => !iba || iba.includes(druh));
+  if (ponuka.length === 1) return pridajPribuzneho(k, ponuka[0][0]);
   const v = await vyberMoznost("Koho pridať?", ponuka.map(([, text]) => text));
   if (v !== null) await pridajPribuzneho(k, ponuka[v][0]);
 }
 
 const podlaPohlavia = (o, on, ona) => ({ Male: on, Female: ona })[o.sex] ?? "";
 const vztahRodica = (v) => ({ adopted: ", adopcia", step: ", nevlastný vzťah", foster: ", pestún" })[v] ?? "";
-const cast = (nazov, e) => { if (e) e.dataset.skok = nazov; return e; };
+/** Časť karty: názov do lišty a pri odomknutej osobe ceruzka, ktorá otvorí rovno jej úpravu. */
+function cast(nazov, e, k, uprav, popis = `Upraviť: ${nazov}`) {
+  if (!e) return e;
+  e.dataset.skok = nazov;
+  if (uprav && !k.locked) e.querySelector("h2").append(p("button", { class: "ikona pero", "aria-label": popis, title: popis, klik: uprav }, ikona("uprav")));
+  return e;
+}
 
 /** Všetko, čím sa osoba mení. Pri zamknutej osobe sa ponuka neukáže. */
 async function ukony(k) {
@@ -569,25 +591,25 @@ function obsahKarty(k) {
     p("div", { class: "hlavicka" },
       o.portrait && p("button", { class: "portret-tlacidlo", "aria-label": "Portrét", klik: () => ponukaPortretu(k) },
         p("img", { src: obrazok(o.portrait), alt: `Portrét: ${o.name}` })),
+      !o.portrait && !k.locked && k.media.some(jeObrazok) && p("button", { class: "portret-tlacidlo bez-portretu", "aria-label": "Vybrať portrét", klik: () => ponukaPortretu(k) }, ikona("osoba")),
       p("div", {}, p("h1", {}, (hlavne && celeMeno(hlavne)) || o.name || "Bez mena"),
         roky(o) && p("p", { class: "tlmeny" }, roky(o)),
         o.id === uvodnaOsoba && p("p", { class: "tlmeny uvodna" }, ikona("domov"), "Úvodná osoba"),
         k.groups.length > 0 && p("p", { class: "tlmeny" }, k.groups.join(", ")))),
     ...k.parents.map((r) => cast("Rodičia", oddiel(POPISY.relations[r.relation] || "Rodičia",
       r.father && pribuzny(r.father, `otec${vztahRodica(r.father_relation)}`),
-      r.mother && pribuzny(r.mother, `matka${vztahRodica(r.mother_relation)}`)))),
+      r.mother && pribuzny(r.mother, `matka${vztahRodica(r.mother_relation)}`)), k, () => upravRodicov(k))),
     ...k.parents.map((r) => cast("Súrodenci", oddiel(r.relation === "birth" ? "Súrodenci" : `Súrodenci: ${(POPISY.relations[r.relation] ?? "").toLowerCase()}`,
       r.siblings.map((x) => pribuzny(x, podlaPohlavia(x, "brat", "sestra"))),
       skupina("Nevlastní po otcovi", r.paternal_half_siblings, "brat", "sestra"),
-      skupina("Nevlastní po matke", r.maternal_half_siblings, "brat", "sestra")))),
+      skupina("Nevlastní po matke", r.maternal_half_siblings, "brat", "sestra")), k, () => koho(k, ["surodenec", "nevlastny"]))),
     ...k.unions.map((z) => cast("Partneri a deti", oddiel(POPISY.unions[z.kind] ?? "Partneri",
       z.partner ? pribuzny(z.partner) : p("p", { class: "udaj tlmeny" }, "Partner nie je zapísaný"),
       zoznamUdajov(z.events.map(udalost)),
-      !k.locked && p("button", { class: "odkaz", klik: () => upravZvazok(k, z) }, "Upraviť vzťah a sobáš"),
-      skupina("Deti", z.children, "syn", "dcéra")))),
-    cast("Život", oddiel("Život", zoznamUdajov([...ineMena, ...k.events.map(udalost)]))),
-    cast("Údaje", oddiel("Ďalšie údaje", zoznamUdajov(k.attributes.map((a) => udaj(vlastny(a), a.value))))),
-    cast("Poznámky", oddiel("Poznámky", k.notes.map((n) => p("p", { class: "udaj" }, n.kind === "registry" ? `Matriky: ${n.text}` : n.text)))),
+      skupina("Deti", z.children, "syn", "dcéra")), k, () => upravZvazok(k, z), "Upraviť vzťah a sobáš")),
+    cast("Život", oddiel("Život", zoznamUdajov([...ineMena, ...k.events.map(udalost)])), k, () => upravOsobu(k, "Narodenie")),
+    cast("Údaje", oddiel("Ďalšie údaje", zoznamUdajov(k.attributes.map((a) => udaj(vlastny(a), a.value)))), k, () => upravOsobu(k, "Ďalšie údaje a kontakty")),
+    cast("Poznámky", oddiel("Poznámky", k.notes.map((n) => p("p", { class: "udaj" }, n.kind === "registry" ? `Matriky: ${n.text}` : n.text))), k, () => upravOsobu(k, "Poznámky")),
     oddielFotiek(k),
   ].filter(Boolean);
 }
@@ -640,6 +662,9 @@ async function ponuka() {
   historia = await invoke("historia").catch(() => ({}));
   const o = osoby.find((x) => x.id === otvorena);
   const moznosti = [
+    o && kartaOsoby?.person.id === o.id && kartaOsoby.locked && [{ ikona: "odomkni", text: "Odomknúť osobu", popis: o.meno }, () => zmenKartu("zamkni_osobu", { id: o.id, zamknuta: false })],
+    [{ ikona: "otvor", text: "Iný rodokmeň", popis: "Rovno na zoznam rodokmeňov" }, () => history.go(-history.state.hlbka)],
+    [{ ikona: "prehlady", text: "Prehľady", popis: "Výročia, časová os, štatistiky" }, () => otvorPrehlad()],
     [{ ikona: "vrat", text: "Krok späť", popis: historia.undo ?? "Nie je čo vrátiť", vypnute: !historia.undo }, () => krok(true)],
     [{ ikona: "znova", text: "Znova", popis: historia.redo ?? "Nie je čo zopakovať", vypnute: !historia.redo }, () => krok(false)],
     o && (o.id === uvodnaOsoba
@@ -700,6 +725,7 @@ $("osoby").addEventListener("scroll", () => {
   if (vykreslene < ukazane.length && z.scrollTop + z.clientHeight > z.scrollHeight - 800) dokresli();
 });
 $("filter").addEventListener("click", otvorFilter);
+$("prehlady").addEventListener("click", async () => { if (await smiemOdist()) otvorPrehlad(); });
 $("ponuka").addEventListener("click", async () => { 
   const pisalo = formular !== null;
   if (!(await smiemOdist())) return;
@@ -739,6 +765,11 @@ addEventListener("popstate", (e) => {
     $("okno").close();
     if (formular) return void vojdi({ stav: "formular", id: otvorena });
   }
+  if (s?.stav === "prehlad") {
+    if ($("prehlad").hidden) ukazPrehlad();
+    return;
+  }
+  zavriPrehlad();
   if (panelOtvoreny() && s?.stav !== "panel" && s?.stav !== "nastavenia") {
     $("rodokmen").classList.remove("s-panelom");
     if (s?.stav === "osoba" && s.id === otvorena) return;

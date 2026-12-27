@@ -6,11 +6,14 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+use atavia_core::calendar::anniversaries::{Anniversary, AnniversaryFilter};
+use atavia_core::calendar::{TreeStatistics, Ymd};
 use atavia_core::legacy::LegacyError;
 use atavia_core::media::{MediaEdit, MediaItem, NewMedia, PortraitChange};
 use atavia_core::model::ChildRelation;
 use atavia_core::safety::{BackupInfo, Backups};
 use atavia_core::search::groups::GroupFill;
+use atavia_core::timeline::TimelineData;
 use atavia_core::{
     EventData, HistoryState, ImportError, PersonCard, PersonData, PersonRef, PersonSummary,
     Relative, RelativeSource, Store, StoreError, UnionKind,
@@ -80,13 +83,19 @@ pub struct Otvoreny {
     pub upozornenia: Vec<String>,
 }
 
-/// Názvy dočasnej skupiny pri hromadnom zamknutí a odomknutí. Podľa nich sa krok spozná v histórii.
-const HROMADNE: [&str; 2] = ["Zamknutie všetkých osôb", "Odomknutie všetkých osôb"];
-const KROKOV_HROMADNE: i64 = 4;
-
-fn hromadny(popis: &str) -> Option<&'static str> {
-    HROMADNE.into_iter().find(|n| popis.contains(n))
+/// Viac krokov jadra, ktoré sú pre človeka jedna zmena. Späť a Znova ich prejde naraz.
+struct Spojene {
+    /// Koľko krokov je v histórii tesne po zmene.
+    koniec: usize,
+    krokov: usize,
+    popis: String,
 }
+
+/// Toľko krokov si jadro pamätá najviac.
+const KROKOV_V_HISTORII: usize = 500;
+
+/// Názov, pod ktorým sa odobratý portrét odloží medzi fotky.
+const PORTRET: &str = "Portrét";
 
 /// Ktorú rodinnú väzbu zrušiť.
 #[derive(Debug, Deserialize)]
@@ -188,6 +197,7 @@ struct Praca {
     store: Store,
     /// Záloha sa robí raz po otvorení, tesne pred prvou zmenou.
     zalohovany: bool,
+    spojene: Vec<Spojene>,
 }
 
 pub struct Kniznica {
@@ -366,6 +376,7 @@ impl Kniznica {
             id,
             store,
             zalohovany: false,
+            spojene: Vec::new(),
         });
         self.obsah(id)
     }
@@ -578,10 +589,16 @@ impl Kniznica {
     }
 
     pub fn historia(&self) -> Result<HistoryState, Chyba> {
-        let mut h = self.store()?.history_state();
-        for popis in [&mut h.undo, &mut h.redo].into_iter().flatten() {
-            if let Some(nazov) = hromadny(popis) {
-                *popis = nazov.into();
+        let store = self.store()?;
+        let mut h = store.history_state();
+        let spojene = &self.otvoreny.as_ref().expect("otvorený rodokmeň").spojene;
+        if !spojene.is_empty() {
+            let krokov = store.history_list().done.len();
+            if let Some(x) = spojene.iter().find(|x| x.koniec == krokov) {
+                h.undo = Some(x.popis.clone());
+            }
+            if let Some(x) = spojene.iter().find(|x| x.koniec - x.krokov == krokov) {
+                h.redo = Some(x.popis.clone());
             }
         }
         Ok(h)
@@ -598,29 +615,22 @@ impl Kniznica {
     }
 
     /// Zamkne alebo odomkne všetky osoby. Jadro to vie len pre skupinu, preto vznikne
-    /// dočasná skupina so všetkými osobami a hneď zanikne. Späť vráti všetky štyri kroky naraz.
+    /// dočasná skupina so všetkými osobami a hneď zanikne. Pre človeka je to jeden krok.
     pub fn zamkni_vsetky(&mut self, zamknut: bool) -> Result<Zmeneny, Chyba> {
         let osob = self.store()?.person_summaries()?.len();
         if self.zamknutych()? == if zamknut { osob } else { 0 } {
             return Err(Chyba::Ina("Nie je čo zmeniť.".into()));
         }
-        self.zmen(|s| {
-            let mut krokov = 0;
-            let mut sprav = || {
-                let g = s.create_group(HROMADNE[usize::from(!zamknut)])?;
-                krokov = 1;
-                s.fill_group(g, &GroupFill::Invert)?;
-                krokov = 2;
-                s.set_group_locked(g, zamknut)?;
-                krokov = 3;
-                s.delete_group(g)
-            };
-            let vysledok = sprav();
-            if let Err(e) = vysledok {
-                s.history_go(-krokov)?;
-                return Err(e);
-            }
-            Ok(None)
+        let popis = if zamknut {
+            "Zamknutie všetkých osôb"
+        } else {
+            "Odomknutie všetkých osôb"
+        };
+        self.zmen_spolu(popis, |s| {
+            let g = s.create_group(popis)?;
+            s.fill_group(g, &GroupFill::Invert)?;
+            s.set_group_locked(g, zamknut)?;
+            s.delete_group(g).map(|()| None)
         })
     }
 
@@ -649,7 +659,16 @@ impl Kniznica {
         }
         let praca = self.otvoreny.as_mut().expect("otvorený rodokmeň");
         praca.zalohovany = true;
+        let pred = praca.store.history_list().done.len();
         let osoba = zmena(&mut praca.store)?;
+        let po = praca.store.history_list().done.len();
+        if po >= KROKOV_V_HISTORII {
+            // jadro začína zahadzovať najstaršie kroky, poradie by prestalo sedieť
+            praca.spojene.clear();
+        } else if po != pred {
+            // nová zmena zahodila vrátené kroky
+            praca.spojene.retain(|x| x.koniec <= pred);
+        }
         let (strom, osoby) = self.prepis_strom(id, Some(true))?;
         Ok(Zmeneny {
             osoba,
@@ -816,16 +835,84 @@ impl Kniznica {
         })
     }
 
-    /// Nový portrét ako výrez (JPG v base64), alebo `None` = bez portrétu.
-    pub fn nastav_portret(&mut self, osoba: i64, vyrez: Option<String>) -> Result<Zmeneny, Chyba> {
-        let zmena = match vyrez {
-            Some(data) => PortraitChange::Image {
-                data,
-                title: String::new(),
-            },
-            None => PortraitChange::Remove,
+    /// Nový portrét: výrez (JPG v base64), fotka, ktorá už v rodokmeni je, alebo nič.
+    /// Doterajší portrét sa nestratí, ostane medzi fotkami osoby.
+    pub fn nastav_portret(
+        &mut self,
+        osoba: i64,
+        vyrez: Option<String>,
+        fotka: Option<i64>,
+    ) -> Result<Zmeneny, Chyba> {
+        let karta = self.karta(osoba)?;
+        if karta.locked {
+            return Err(Chyba::Ina("Osoba je zamknutá proti zmenám.".into()));
+        }
+        let odlozit = karta
+            .person
+            .portrait
+            .filter(|p| Some(*p) != fotka && !karta.media.iter().any(|m| m.id == *p));
+        let (popis, zmena) = match (vyrez, fotka) {
+            (Some(data), _) => (
+                "Nový portrét",
+                PortraitChange::Image {
+                    data,
+                    title: PORTRET.into(),
+                },
+            ),
+            (None, Some(id)) => ("Výber portrétu", PortraitChange::Media(id)),
+            (None, None) => ("Odobratie portrétu", PortraitChange::Remove),
         };
-        self.zmen(|s| s.set_portrait(osoba, &zmena).map(|()| Some(osoba)))
+        self.zmen_spolu(&format!("{popis}: {}", karta.person.name), |s| {
+            if let Some(stary) = odlozit {
+                s.assign_media(&[stary], &[osoba])?;
+                if let Some(m) = s.media_item(stary)?
+                    && m.title.trim().is_empty()
+                {
+                    s.update_media(
+                        stary,
+                        &MediaEdit {
+                            title: PORTRET.into(),
+                            year: m.year,
+                            comment: m.comment,
+                            kind: m.kind,
+                        },
+                    )?;
+                }
+            }
+            s.set_portrait(osoba, &zmena).map(|()| Some(osoba))
+        })
+    }
+
+    pub fn vyrocia(&self, dnes: Ymd, dni: u32) -> Result<Vec<Anniversary>, Chyba> {
+        Ok(self
+            .store()?
+            .upcoming_anniversaries(dnes, dni, &AnniversaryFilter::default())?)
+    }
+
+    pub fn statistika(&self, dnes: Ymd) -> Result<TreeStatistics, Chyba> {
+        Ok(self.store()?.tree_statistics(dnes)?)
+    }
+
+    /// Životy na osi rokov: celý rodokmeň, alebo osoba s rodičmi, súrodencami, partnermi a deťmi.
+    pub fn casova_os(&self, okolo: Option<i64>) -> Result<TimelineData, Chyba> {
+        let Some(id) = okolo else {
+            return Ok(self.store()?.timeline(None)?);
+        };
+        let k = self.karta(id)?;
+        let mut ludia = vec![id];
+        for r in &k.parents {
+            ludia.extend(
+                r.father
+                    .iter()
+                    .chain(&r.mother)
+                    .chain(&r.siblings)
+                    .map(|o| o.id),
+            );
+        }
+        for z in &k.unions {
+            ludia.extend(z.partner.iter().chain(&z.children).map(|o| o.id));
+        }
+        Ok(self.store()?.timeline(Some(&ludia))?)
     }
 
     pub fn uprav_zvazok(
@@ -842,16 +929,49 @@ impl Kniznica {
 
     /// Krok späť, alebo znova.
     pub fn krok(&mut self, spat: bool) -> Result<Zmeneny, Chyba> {
-        let h = self.store()?.history_state();
-        let popis = if spat { h.undo } else { h.redo };
-        let krokov = match popis.as_deref().and_then(hromadny) {
-            Some(_) => KROKOV_HROMADNE,
-            None => 1,
-        };
-        self.zmen(|s| {
+        let je = self.store()?.history_list().done.len();
+        let spojene =
+            std::mem::take(&mut self.otvoreny.as_mut().expect("otvorený rodokmeň").spojene);
+        let krokov = spojene
+            .iter()
+            .find(|x| je == if spat { x.koniec } else { x.koniec - x.krokov })
+            .map_or(1, |x| x.krokov) as i64;
+        let vysledok = self.zmen(|s| {
             s.history_go(if spat { -krokov } else { krokov })
                 .map(|_| None)
-        })
+        });
+        self.otvoreny.as_mut().expect("otvorený rodokmeň").spojene = spojene;
+        let mut z = vysledok?;
+        z.historia = self.historia()?;
+        Ok(z)
+    }
+
+    /// Zmena z viacerých krokov jadra. Keď niektorý zlyhá, vrátia sa všetky.
+    fn zmen_spolu(
+        &mut self,
+        popis: &str,
+        zmena: impl FnOnce(&mut Store) -> Result<Option<i64>, StoreError>,
+    ) -> Result<Zmeneny, Chyba> {
+        let mut krokov = 0;
+        let mut z = self.zmen(|s| {
+            let pred = s.history_list().done.len();
+            let vysledok = zmena(s);
+            krokov = s.history_list().done.len().saturating_sub(pred);
+            if vysledok.is_err() {
+                s.history_go(-(krokov as i64))?;
+            }
+            vysledok
+        })?;
+        if krokov > 0 {
+            let praca = self.otvoreny.as_mut().expect("otvorený rodokmeň");
+            praca.spojene.push(Spojene {
+                koniec: praca.store.history_list().done.len(),
+                krokov,
+                popis: popis.into(),
+            });
+            z.historia = self.historia()?;
+        }
+        Ok(z)
     }
 
     /// Obsah a názov súboru `.atavia` pre počítač. Heslo rodokmeňa ostáva.

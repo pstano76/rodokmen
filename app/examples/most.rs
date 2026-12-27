@@ -62,7 +62,12 @@ fn main() {
             "fotka" => von(k.fotka(cislo("id"))),
             "uprav_fotku" => von(k.uprav_fotku(cislo("id"), &z(&u["udaje"]))),
             "odober_fotku" => von(k.odober_fotku(cislo("id"), u["osoba"].as_i64())),
-            "nastav_portret" => von(k.nastav_portret(cislo("osoba"), z(&u["vyrez"]))),
+            "nastav_portret" => {
+                von(k.nastav_portret(cislo("osoba"), z(&u["vyrez"]), z(&u["fotka"])))
+            }
+            "vyrocia" => von(k.vyrocia(z(&u["dnes"]), z(&u["dni"]))),
+            "statistika" => von(k.statistika(z(&u["dnes"]))),
+            "casova_os" => von(k.casova_os(z(&u["okolo"]))),
             "skupiny" => von(k.skupiny()),
             "podklad" => von(k.podklad()),
             "vlastne_udaje" => von(k.vlastne_udaje()),

@@ -320,7 +320,7 @@ async function vyrezPortretu(k, m) {
         const c = platno.getContext("2d");
         c.imageSmoothingQuality = "high";
         c.drawImage(img, r.x, r.y, r.w, r.h, 0, 0, platno.width, platno.height);
-        const z = await invoke("nastav_portret", { osoba: k.person.id, vyrez: await naBase64(await naJpg(platno, 0.9)) });
+        const z = await invoke("nastav_portret", { osoba: k.person.id, vyrez: await naBase64(await naJpg(platno, 0.9)), fotka: null });
         prevezmi(z);
         ozvena(z.historia.undo);
         history.back();
@@ -336,20 +336,43 @@ async function vyrezPortretu(k, m) {
   }
 }
 
-async function ponukaPortretu(k) {
+const jePortret = (m) => /^Portrét/.test(m.title);
+
+/** Výber portrétu: odložené portréty jedným ťuknutím, z ostatných fotiek sa robí nový výrez. */
+function ponukaPortretu(k) {
   if (k.locked) return;
-  const v = await vyberMoznost("Portrét", [
-    { text: "Odobrať portrét", popis: "Výrez sa zo súboru vymaže, fotka, z ktorej vznikol, ostane. Vrátiť sa dá krokom späť, kým rodokmeň nezavrieš, potom zo zálohy." },
-    ...k.media.filter(jeObrazok).length ? [{ text: "Vybrať nový", popis: "Otvor fotku nižšie na karte a v ponuke ⋮ zvoľ Použiť ako portrét" }] : [],
-  ]);
-  if (v === 1) return void document.querySelector("#karta .fotky")?.scrollIntoView({ behavior: "smooth" });
-  if (v !== 0) return;
-  try {
-    const z = await invoke("nastav_portret", { osoba: k.person.id, vyrez: null });
-    prevezmi(z);
-    ozvena(z.historia.undo);
-    ukazOsobu(k.person.id);
-  } catch (e) {
-    await ohlas(e);
-  }
+  const d = $("okno");
+  const nastav = async (fotka) => {
+    d.close();
+    try {
+      const z = await invoke("nastav_portret", { osoba: k.person.id, vyrez: null, fotka });
+      prevezmi(z);
+      ozvena(z.historia.undo);
+      ukazOsobu(k.person.id);
+    } catch (e) {
+      await ohlas(e);
+    }
+  };
+  const obr = (id) => p("img", { src: obrazok(id), alt: "" });
+  const teraz = k.person.portrait;
+  const portrety = k.media.filter((m) => jeObrazok(m) && jePortret(m) && m.id !== teraz);
+  const fotky = k.media.filter((m) => jeObrazok(m) && !jePortret(m));
+  d.replaceChildren(
+    p("div", { class: "hlava-okna" }, p("h2", {}, "Portrét"),
+      p("button", { class: "ikona", "aria-label": "Zrušiť", klik: () => d.close() }, ikona("zavri"))),
+    p("div", { class: "vyber-portretu" },
+      (teraz || portrety.length > 0) && p("div", { class: "portrety" },
+        teraz && p("button", { "aria-pressed": "true", "aria-label": "Terajší portrét", klik: () => d.close() }, obr(teraz), p("span", {}, ikona("ano"))),
+        portrety.map((m) => p("button", { "aria-pressed": "false", "aria-label": "Použiť tento portrét", klik: () => nastav(m.id) }, obr(m.id)))),
+      teraz && p("button", { class: "odkaz odobrat", klik: () => nastav(null) }, ikona("kos"), "Bez portrétu"),
+      p("p", { class: "tlmeny" }, "Doterajší portrét sa nestratí, ostane medzi fotkami osoby."),
+      fotky.length > 0 && [p("h3", {}, "Nový výrez z fotky"),
+        p("div", { class: "portrety stvorce" }, fotky.map((m) => p("button", { "aria-label": `Výrez z fotky: ${m.title || "Fotka"}`, klik: () => {
+          d.close();
+          fotkaOtvorena = true;
+          vojdi({ stav: "fotka", id: k.person.id });
+          $("prehliadac").hidden = false;
+          vyrezPortretu(k, m);
+        } }, obr(m.id))))]));
+  d.showModal();
 }

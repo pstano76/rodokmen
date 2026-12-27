@@ -3,6 +3,7 @@
 use std::io::Write;
 use std::path::PathBuf;
 
+use atavia_core::calendar::Ymd;
 use atavia_core::{EventData, Name, NameKind, PersonData, Relative, RelativeSource, Sex};
 use rodokmen_lib::kniznica::{Chyba, Kniznica, Vazba};
 
@@ -420,7 +421,7 @@ fn fotky_a_portret() {
     );
 
     // portrét je samostatný výrez: zmazanie fotky ho nezruší
-    k.nastav_portret(peter, Some(b64(b"\xFF\xD8\xFFvyrez")))
+    k.nastav_portret(peter, Some(b64(b"\xFF\xD8\xFFvyrez")), None)
         .unwrap();
     k.odober_fotku(f, None).unwrap();
     let karta = k.karta(peter).unwrap();
@@ -429,7 +430,7 @@ fn fotky_a_portret() {
         k.obrazok(1, karta.person.portrait.unwrap()).unwrap().1,
         b"\xFF\xD8\xFFvyrez"
     );
-    k.nastav_portret(peter, None).unwrap();
+    k.nastav_portret(peter, None, None).unwrap();
     assert!(k.karta(peter).unwrap().person.portrait.is_none());
     // všetko späť až po začiatok
     while k.historia().unwrap().undo.is_some() {
@@ -650,18 +651,91 @@ fn zamkne_vsetky_a_vrati_naraz() {
     std::fs::remove_dir_all(p).unwrap();
 }
 
-/// Odobratý samostatný portrét zo súboru zmizne, vráti ho krok späť.
+/// Odobratý ani vymenený portrét sa nestratí, ostane medzi fotkami. Celé je to jeden krok.
 #[test]
-fn odobraty_portret() {
+fn odobraty_portret_ostane_medzi_fotkami() {
     let p = priecinok("portret");
     let mut k = Kniznica::nova(p.clone()).unwrap();
     k.odloz(&rodz(None)).unwrap();
     let o = k.preved(None).unwrap();
     let jan = o.osoby.iter().find(|x| x.given == "Ján").unwrap().id;
-    let portret = k.karta(jan).unwrap().person.portrait.unwrap();
-    k.nastav_portret(jan, None).unwrap();
-    assert!(k.obrazok(o.strom.id, portret).is_none());
-    k.krok(true).unwrap();
-    assert_eq!(k.obrazok(o.strom.id, portret).unwrap().1, b"PORTRET");
+    let stary = k.karta(jan).unwrap().person.portrait.unwrap();
+    let fotky = |k: &Kniznica| -> Vec<(i64, String)> {
+        let k = k.karta(jan).unwrap();
+        k.media.iter().map(|m| (m.id, m.title.clone())).collect()
+    };
+    let z = k.nastav_portret(jan, None, None).unwrap();
+    assert_eq!(
+        z.historia.undo.as_deref(),
+        Some("Odobratie portrétu: Ján Skúšobný")
+    );
+    assert_eq!(k.karta(jan).unwrap().person.portrait, None);
+    assert_eq!(fotky(&k), [(stary, "Portrét".to_string())]);
+    assert_eq!(k.obrazok(o.strom.id, stary).unwrap().1, b"PORTRET");
+    let z = k.krok(true).unwrap();
+    assert!(z.historia.undo.is_none(), "jeden krok späť stačí");
+    assert_eq!(k.karta(jan).unwrap().person.portrait, Some(stary));
+    assert!(fotky(&k).is_empty());
+    k.krok(false).unwrap();
+    assert_eq!(fotky(&k).len(), 1);
+
+    // nový výrez, potom návrat k starému: oba ostanú
+    let vyrez = base64::Engine::encode(
+        &base64::engine::general_purpose::STANDARD,
+        b"\xFF\xD8\xFFvyrez",
+    );
+    k.nastav_portret(jan, Some(vyrez), None).unwrap();
+    let novy = k.karta(jan).unwrap().person.portrait.unwrap();
+    k.nastav_portret(jan, None, Some(stary)).unwrap();
+    assert_eq!(k.karta(jan).unwrap().person.portrait, Some(stary));
+    assert!(fotky(&k).iter().any(|f| f.0 == novy) && fotky(&k).len() == 2);
+    k.zamkni_osobu(jan, true).unwrap();
+    assert!(k.nastav_portret(jan, None, None).is_err());
+    std::fs::remove_dir_all(p).unwrap();
+}
+
+#[test]
+fn prehlady() {
+    let p = priecinok("prehlady");
+    let mut k = Kniznica::nova(p.clone()).unwrap();
+    k.odloz(&rodz(None)).unwrap();
+    let o = k.preved(None).unwrap();
+    let kto = |m: &str| o.osoby.iter().find(|x| x.given == m).unwrap().id;
+    let udaje = PersonData {
+        sex: Some(Sex::Female),
+        living: true,
+        names: vec![Name {
+            given: "Eva".into(),
+            kind: NameKind::Primary,
+            ..Default::default()
+        }],
+        events: vec![EventData {
+            kind: "birth".into(),
+            date: "3.1.1950".into(),
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    k.nova_osoba(&udaje).unwrap();
+    // cez koniec roka: 27. 12. 2026 → 3. 1. 2027 je 7 dní a 77 rokov
+    let dnes = Ymd {
+        year: 2026,
+        month: 12,
+        day: 27,
+    };
+    let v = k.vyrocia(dnes, 7).unwrap();
+    assert_eq!(v.len(), 1);
+    assert_eq!(
+        (v[0].years, v[0].days_until, v[0].persons[0].name.as_str()),
+        (77, Some(7), "Eva")
+    );
+    assert!(k.vyrocia(dnes, 6).unwrap().is_empty());
+    let s = k.statistika(dnes).unwrap();
+    assert_eq!((s.people, s.men, s.women, s.generations), (4, 2, 2, 2));
+    assert_eq!(
+        k.casova_os(Some(kto("Peter"))).unwrap().persons.len()
+            + k.casova_os(Some(kto("Peter"))).unwrap().skipped,
+        3
+    );
     std::fs::remove_dir_all(p).unwrap();
 }

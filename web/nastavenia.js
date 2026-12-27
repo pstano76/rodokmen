@@ -23,6 +23,9 @@ async function zmenNastavenie(zmena) {
 }
 
 const NOVINKY = [
+  "Prehľady: výročia, časová os, štatistiky",
+  "Odobratý portrét ostane medzi fotkami a dá sa znova vybrať",
+  "Ceruzka pri každej časti karty, odomykanie v ponuke, rýchly odchod na iný rodokmeň",
   "Zamknutie a odomknutie všetkých osôb naraz",
   "Karta: skok na časť karty, úpravy v jednej ikone, zámok ako ikona, výsuvný zoznam osôb na výšku",
   "Podrobné úpravy: všetky mená, svedkovia a krstní rodičia, kontakty, vlastné údaje, matriky, skupiny a overenie",
@@ -60,7 +63,7 @@ async function ukazNastavenia() {
         riadokNastavenia("Otvárať na osobe", uvodna?.meno ?? "Nenastavená", uvodna ? "Zrušiť" : null, () => nastavUvodnu(null)),
         !uvodna && p("p", { class: "tlmeny" }, "Nastavíš ju z otvorenej karty osoby v ponuke s tromi bodkami."),
         p("h3", {}, "Zámok osôb"),
-        p("p", { class: "tlmeny" }, `Zamknutých ${zamknutych} z ${osoby.length}. Zamknutú osobu nejde omylom zmeniť, odomkneš ju zámkom na jej karte.`),
+        p("p", { class: "tlmeny" }, `Zamknutých ${zamknutych} z ${osoby.length}. Zamknutú osobu nejde omylom zmeniť, odomkneš ju v ponuke ⋮ na jej karte.`),
         p("div", { class: "akcie zamky" },
           zamknutych < osoby.length && p("button", { class: "tlacidlo", type: "button", klik: () => zmenStrom("zamkni_vsetky", { zamknut: true }, "Všetky osoby sú zamknuté") }, ikona("zamok"), "Zamknúť všetky"),
           zamknutych > 0 && p("button", { class: "tlacidlo", type: "button", klik: () => zmenStrom("zamkni_vsetky", { zamknut: false }, "Všetky osoby sú odomknuté") }, ikona("odomkni"), "Odomknúť všetky")),

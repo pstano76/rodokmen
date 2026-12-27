@@ -5,8 +5,11 @@ pub mod kniznica;
 
 use std::sync::Mutex;
 
+use atavia_core::calendar::anniversaries::Anniversary;
+use atavia_core::calendar::{TreeStatistics, Ymd};
 use atavia_core::media::{MediaEdit, MediaItem};
 use atavia_core::safety::BackupInfo;
+use atavia_core::timeline::TimelineData;
 use atavia_core::{EventData, HistoryState, PersonData, Relative, RelativeSource};
 use kniznica::{
     Chyba, Kniznica, NovaFotka, Otvoreny, Podklad, Potomok, Predok, Rozdiel, Skupina, Strom, Vazba,
@@ -147,8 +150,28 @@ fn odober_fotku(stav: Stav, id: i64, osoba: Option<i64>) -> Result<Zmeneny, Chyb
 }
 
 #[tauri::command(async)]
-fn nastav_portret(stav: Stav, osoba: i64, vyrez: Option<String>) -> Result<Zmeneny, Chyba> {
-    zamkni(&stav).nastav_portret(osoba, vyrez)
+fn nastav_portret(
+    stav: Stav,
+    osoba: i64,
+    vyrez: Option<String>,
+    fotka: Option<i64>,
+) -> Result<Zmeneny, Chyba> {
+    zamkni(&stav).nastav_portret(osoba, vyrez, fotka)
+}
+
+#[tauri::command(async)]
+fn vyrocia(stav: Stav, dnes: Ymd, dni: u32) -> Result<Vec<Anniversary>, Chyba> {
+    zamkni(&stav).vyrocia(dnes, dni)
+}
+
+#[tauri::command(async)]
+fn statistika(stav: Stav, dnes: Ymd) -> Result<TreeStatistics, Chyba> {
+    zamkni(&stav).statistika(dnes)
+}
+
+#[tauri::command(async)]
+fn casova_os(stav: Stav, okolo: Option<i64>) -> Result<TimelineData, Chyba> {
+    zamkni(&stav).casova_os(okolo)
 }
 
 #[tauri::command(async)]
@@ -383,6 +406,9 @@ pub fn run() {
             uprav_fotku,
             odober_fotku,
             nastav_portret,
+            vyrocia,
+            statistika,
+            casova_os,
             zmaz_osobu,
             porovnaj,
             nahrad,

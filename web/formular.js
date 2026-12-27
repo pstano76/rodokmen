@@ -72,6 +72,7 @@ async function otvorFormular(nadpis, obsah, uloz, naKartu) {
   });
   formular = { zmeneny: false };
   $("ozvena").hidden = true;
+  polohaKarty = $("karta").querySelector(".hlavicka") ? $("karta").scrollTop : 0;
   vojdi({ stav: "formular", id: naKartu });
   $("rodokmen").classList.add("s-kartou", "s-formularom");
   $("karta").replaceChildren(
@@ -286,14 +287,19 @@ function poliaOsoby(u, zakladPriezviska, { vlastne, skupiny, clenom }) {
 
 const maMeno = (u) => u.names.some((m) => (m.given + m.surname).trim());
 
-async function upravOsobu(k) {
+/** `naCast`: nadpis časti formulára, na ktorú sa má rovno posunúť. */
+async function upravOsobu(k, naCast) {
   const u = kartaNaZapis(k);
   let navyse;
   try { navyse = await doFormulara(k); } catch (e) { return void ohlas(e); }
-  return otvorFormular(`Upraviť: ${k.person.name || "bez mena"}`, [
+  await otvorFormular(`Upraviť: ${k.person.name || "bez mena"}`, [
     poliaOsoby(u, undefined, navyse),
     p("p", { class: "tlmeny" }, "Pramene sa tu zatiaľ upraviť nedajú, ostanú bez zmeny."),
   ], () => invoke("uprav_osobu", { id: k.person.id, udaje: u }), k.person.id);
+  if (!naCast) return;
+  const nadpis = [...document.querySelectorAll("#formular h2")].find((h) => h.textContent === naCast);
+  const lista = $("karta").querySelector(".lista").getBoundingClientRect();
+  if (nadpis) $("karta").scrollBy(0, nadpis.parentElement.getBoundingClientRect().top - lista.bottom);
 }
 
 /** Pridanie rodiča, partnera alebo dieťaťa: nová osoba, alebo niekto, kto už v rodokmeni je. */
