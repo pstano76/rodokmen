@@ -1,8 +1,8 @@
 # ZASADY_VYVOJA.md
 
 Projekt: rodinný rodokmeň pre Android na základe programu Atavia 2
-Verzia dokumentu: 0.3 (27.12.2026)
-Stav: aplikácia 0.1.0 je napísaná a odskúšaná na počítači, APK ešte nie je zostavené
+Verzia dokumentu: 0.4 (27.12.2026)
+Stav: APK 0.1.0 je zostavené a zverejnené v Releases, čaká na skúšku v telefóne a tablete
 
 ## 1. Rozhodnutia
 
@@ -51,7 +51,7 @@ Stav: aplikácia 0.1.0 je napísaná a odskúšaná na počítači, APK ešte ni
 | Etapa | Obsah | Hotové, keď |
 |---|---|---|
 | E0 | Overenie prevodu a zápisu na vzorkách | Splnené 27.12.2026 |
-| E1 | Prvé APK: otvorí súbor, zoznam a hľadanie osôb, karta osoby | Karel IV: 305 osôb, Antika: 203 osôb priamo na telefóne. Rozpracované: chýba zostavenie na GitHube |
+| E1 | Prvé APK: otvorí súbor, zoznam a hľadanie osôb, karta osoby | Karel IV: 305 osôb, Antika: 203 osôb priamo na telefóne. APK je zostavené, chýba skúška na zariadeniach |
 | E2 | Zápis: úprava osoby, pridanie rodiča, partnera, dieťaťa, Späť | Zmena z mobilu je viditeľná v počítači a naopak |
 | E3 | Fotky a fotenie dokumentov | Fotka z mobilu je pri osobe aj v počítači |
 | E4 | Strom na dotyk | Prechod medzi príbuznými ťuknutím |
@@ -89,13 +89,14 @@ Aplikácia 0.1.0, overené 27.12.2026 na Linuxe v rozmere telefónu a tabletu:
 - 3 vlastné skúšky na vymyslenej rodine: prevod a znovuotvorenie, heslo, poškodený a cudzí súbor.
 
 Neoverené:
-- zostavenie a beh na Androide vrátane výberu súboru a gesta Späť,
+- beh na Androide vrátane výberu súboru a gesta Späť,
 - skutočná rodinná databáza a uložené zobrazenia stromov,
 - tablety a telefóny s 32-bitovým systémom, prvé APK je len pre 64-bitové,
 - rýchlosť na telefóne.
 
 ## 8. História dokumentu
 
+- 0.4 (27.12.2026): prvé APK zostavené z commitu 08b5d73, dočasný podpis.
 - 0.3 (27.12.2026): rozhodnutia R8 a R9, podrobnejšie licenčné pravidlá.
 - 0.2 (27.12.2026): rozhodnutia R4 až R7, pravidlá 6 až 8, stav aplikácie 0.1.0.
 - 0.1 (27.12.2026): založenie, rozhodnutia R1 až R3, výsledky E0.
