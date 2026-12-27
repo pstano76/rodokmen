@@ -11,4 +11,7 @@ a Ancestry 1 (`.rodz`, `.rodx`, `.rod`). Verzia 0.1.0 je iba na prezeranie. Nie 
 
 Pravidlá a rozhodnutia sú v `ZASADY_VYVOJA.md`. Skutočné rodokmene do repozitára nepatria.
 
-Licencia: GPL-3.0-or-later, pozri `LICENSE`.
+Obrazovky a vrstva pre Android vznikli 27. 12. 2026, jadro Atavie je bez zmien.
+
+Licencia: GPL-3.0-or-later, pozri `LICENSE`. Licencie knižníc, písiem a údajov sú v `web/licencie.txt`,
+súbor zostavuje `nastroje/licencie.py`.

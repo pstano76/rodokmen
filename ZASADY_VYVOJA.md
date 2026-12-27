@@ -1,7 +1,7 @@
 # ZASADY_VYVOJA.md
 
 Projekt: rodinný rodokmeň pre Android na základe programu Atavia 2
-Verzia dokumentu: 0.2 (27.12.2026)
+Verzia dokumentu: 0.3 (27.12.2026)
 Stav: aplikácia 0.1.0 je napísaná a odskúšaná na počítači, APK ešte nie je zostavené
 
 ## 1. Rozhodnutia
@@ -15,13 +15,14 @@ Stav: aplikácia 0.1.0 je napísaná a odskúšaná na počítači, APK ešte ni
 | R5 | 27.12.2026 | Jadro zmrazené na 2.1.26, commit d99dc06c7cefe147366c320039b4471d14a4ffaa (pôvodne N3) | Súčasť schváleného postupu |
 | R6 | 27.12.2026 | APK sa zostavuje na GitHube, účet pstano76 | Určil vlastník projektu |
 | R7 | 27.12.2026 | Zariadenia: Pixel 10a, Lenovo Yoga Tab 11, ostatné najmenej Android 10 | Určil vlastník projektu |
+| R8 | 27.12.2026 | Názov Rodokmeň, označenie sk.pstano.rodokmen (pôvodne N4), ak dodržíme licenčné podmienky | Schválil vlastník projektu |
+| R9 | 27.12.2026 | Repozitár aj APK sú verejné (nahrádza návrh N5) | Rodina si APK stiahne bez účtu a zdrojový kód je dostupný každému |
 
 ## 2. Návrhy, ktoré ešte čakajú na schválenie
 
 | # | Návrh | Dôvod |
 |---|---|---|
-| N4 | Pracovný názov Rodokmeň, označenie sk.pstano.rodokmen | Rodina si nemá mýliť náš program s Ataviou. Názov sa dá zmeniť aj neskôr, označenie po prvom zapisovaní už nie |
-| N5 | Súkromný repozitár | Rodinný projekt. Zdrojový kód dostane každý, kto dostane aplikáciu |
+| | Teraz žiadne | |
 
 ## 3. Pravidlá pre údaje
 
@@ -40,6 +41,10 @@ Stav: aplikácia 0.1.0 je napísaná a odskúšaná na počítači, APK ešte ni
 - Atavia 2 je pod GPL-3.0-or-later. Náš program, ktorý z nej vychádza, bude pod rovnakou licenciou, a to aj po prechode na C, kým obsahuje jej jadro.
 - Kto z rodiny dostane aplikáciu, musí mať možnosť získať aj zdrojový kód.
 - Zachovať autorstvo: Martin "Nethar" Doležal. Naše zmeny označiť s dátumom.
+- Aplikácia v časti O programe uvádza autora jadra, licenciu, vylúčenie záruky, odkaz na zdrojový kód a texty licencií všetkých súčastí.
+- Po každej zmene knižníc spustiť `nastroje/licencie.py`, ktorý texty zostaví nanovo.
+- Ku každému zverejnenému APK musí byť na GitHube presne ten zdrojový kód, z ktorého vzniklo.
+- Zemepisné údaje: GeoNames, CC BY 4.0.
 
 ## 5. Etapy
 
@@ -91,5 +96,6 @@ Neoverené:
 
 ## 8. História dokumentu
 
+- 0.3 (27.12.2026): rozhodnutia R8 a R9, podrobnejšie licenčné pravidlá.
 - 0.2 (27.12.2026): rozhodnutia R4 až R7, pravidlá 6 až 8, stav aplikácie 0.1.0.
 - 0.1 (27.12.2026): založenie, rozhodnutia R1 až R3, výsledky E0.

@@ -94,8 +94,22 @@ async function uvod() {
     p("details", { class: "o-programe" },
       p("summary", {}, "O programe"),
       p("p", {}, "Verzia 0.1.0, zatiaľ iba na prezeranie. Údaje ostávajú v tomto zariadení."),
-      p("p", {}, "Rodinná aplikácia, nie oficiálna verzia Atavie. Databázu a prevody zabezpečuje jadro programu Atavia 2 (verzia 2.1.26), © Martin „Nethar“ Doležal."),
-      p("p", {}, "Licencia GPL-3.0 alebo novšia, bez záruky. Kto má aplikáciu, má právo aj na jej zdrojový kód.")));
+      p("p", {}, "Nie je to oficiálna verzia Atavie. Databázu a prevody zabezpečuje jadro programu Atavia 2 (verzia 2.1.26), © Martin „Nethar“ Doležal. Obrazovky pre Android sú nové, od 27. 12. 2026."),
+      p("p", {}, "Slobodný softvér pod licenciou GPL-3.0 alebo novšou, bez akejkoľvek záruky. Môžeš ho šíriť aj meniť podľa tejto licencie."),
+      p("p", { class: "adresa" }, "Zdrojový kód: https://github.com/pstano76/rodokmen"),
+      p("button", { class: "tlacidlo", klik: licencie }, "Zobraziť licencie")));
+}
+
+async function licencie() {
+  try {
+    const text = await (await fetch("licencie.txt")).text();
+    const d = $("okno");
+    d.replaceChildren(p("h2", {}, "Licencie"), p("pre", { class: "licencie", tabindex: "0" }, text),
+      p("div", { class: "volby" }, p("button", { class: "tlacidlo hlavne", klik: () => d.close() }, "Zavrieť")));
+    d.showModal();
+  } catch (e) {
+    await ohlas(e);
+  }
 }
 
 async function vyber() {

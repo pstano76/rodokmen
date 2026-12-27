@@ -8,7 +8,7 @@
     "withGlobalTauri": true,
     "windows": [{ "title": "Rodokmeň", "width": 412, "height": 892 }],
     "security": {
-      "csp": "default-src 'self'; img-src 'self' media: http://media.localhost; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost"
+      "csp": "default-src 'self'; img-src 'self' media: http://media.localhost; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost"
     }
   },
   "bundle": {

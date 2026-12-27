@@ -102,4 +102,4 @@ jobs:
         run: |
           gh release delete "v$VERZIA" --yes --cleanup-tag 2>/dev/null || true
           gh release create "v$VERZIA" von/*.apk --prerelease --target "$GITHUB_SHA" \
-            --title "Rodokmeň $VERZIA" --notes "Skúšobné APK pre Android 10 a novší, 64-bitový procesor ARM."
+            --title "Rodokmeň $VERZIA" --notes "Skúšobné APK pre Android 10 a novší, 64-bitový procesor ARM. Licencia GPL-3.0-or-later. Zdrojový kód tejto verzie: https://github.com/$GITHUB_REPOSITORY/tree/$GITHUB_SHA"
