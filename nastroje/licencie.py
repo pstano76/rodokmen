@@ -55,6 +55,7 @@ pridaj("písmo AtaviaSymbols (z DejaVu)", citaj("jadro/atavia-core/fonts/DejaVu-
 ciara = "\n\n" + "=" * 60 + "\n"
 von = ["Licencie súčastí aplikácie Rodokmeň",
        "Zoznam obcí: GeoNames (https://www.geonames.org), CC BY 4.0, https://creativecommons.org/licenses/by/4.0/, upravený výber.\n"
+       "Podklad mapy: © prispievatelia OpenStreetMap, https://www.openstreetmap.org/copyright, údaje pod ODbL 1.0. V APK nie je, sťahuje sa pri prezeraní.\n"
        "Android časť obsahuje aj knižnice AndroidX, Material Components a Kotlin, Apache-2.0 (text je nižšie).",
        "Aplikácia Rodokmeň a jadro Atavia 2 (© Martin \"Nethar\" Doležal)\n\n" + citaj("LICENSE"),
        "Použité knižnice\n\n" + "\n".join(zoznam),

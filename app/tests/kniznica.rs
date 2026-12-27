@@ -4,6 +4,7 @@ use std::io::Write;
 use std::path::PathBuf;
 
 use atavia_core::calendar::Ymd;
+use atavia_core::places::gazetteer::CoordinateItem;
 use atavia_core::{EventData, Name, NameKind, PersonData, Relative, RelativeSource, Sex};
 use rodokmen_lib::kniznica::{Chyba, Kniznica, Vazba};
 
@@ -845,6 +846,42 @@ fn skusobna_rodina() {
     assert_eq!((podklad.skupiny.len(), podklad.skupiny[0].osob), (1, 3));
     assert_eq!(k.zamknutych().unwrap(), 1);
     assert!(k.karta(kto("Jozef", "Vzorkovský")).unwrap().locked);
+    // mapa: všetky miesta okrem Haliče majú polohu
+    let m = k.mapa(None).unwrap();
+    assert_eq!(
+        (m.places.len(), &m.missing[..]),
+        (12, &[("Halič".to_string(), 1)][..])
+    );
+    let cadca = m.places.iter().find(|x| x.name == "Čadca").unwrap();
+    assert!((cadca.lat - 49.435).abs() < 0.01 && (cadca.lon - 18.789).abs() < 0.01);
+    assert!(
+        k.mapa(Some(kto("Tomáš", "Vzorkovský")))
+            .unwrap()
+            .places
+            .len()
+            < 12
+    );
+    assert_eq!(k.odkaz_na_miesto("Halič").unwrap(), "geo:0,0?q=Hali%C4%8D");
+    assert!(k.odkaz_na_miesto("Čadca").unwrap().starts_with("geo:49.43"));
+    let n = k.navrhy_poloh().unwrap();
+    let halic = &n.navrhy[0];
+    assert_eq!(
+        (n.navrhy.len(), n.nenajdene.len(), halic.place_name.as_str()),
+        (1, 0, "Halič")
+    );
+    let z = k
+        .dopln_polohy(&[CoordinateItem {
+            place: halic.place,
+            lat: 49.8,
+            lon: 24.0,
+            kind: String::new(),
+            municipality: None,
+        }])
+        .unwrap();
+    assert!(z.historia.undo.is_some());
+    assert!(k.mapa(None).unwrap().missing.is_empty());
+    k.krok(true).unwrap();
+    assert_eq!(k.mapa(None).unwrap().missing.len(), 1);
     let deti: Vec<_> = k
         .karta(kto("Ján", "Vzorkovský"))
         .unwrap()

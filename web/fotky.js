@@ -18,13 +18,15 @@ function oddielFotiek(k) {
   };
   const galeria = vstup({ multiple: true });
   const fotoaparat = vstup({ capture: "environment" });
-  return p("section", { class: "oddiel fotky", "data-skok": "Fotky" }, p("h2", {}, "Fotky a dokumenty"),
+  const pridaj = async () => {
+    const v = await vyberMoznost("Pridať fotku", [{ ikona: "galeria", text: "Z galérie" }, { ikona: "foto", text: "Odfotiť" }]);
+    if (v !== null) [galeria, fotoaparat][v].click();
+  };
+  return p("section", { class: "oddiel fotky", "data-skok": "Fotky" }, p("h2", {}, "Fotky a dokumenty", priNadpise(k, ["pridaj", "Pridať fotku", pridaj])),
+    galeria, fotoaparat,
     k.media.length > 0 && p("div", { class: "mriezka" }, k.media.map((m, i) =>
       p("button", { "aria-label": m.title || "Fotka", klik: () => otvorFotku(k, i) },
-        jeObrazok(m) ? p("img", { src: obrazok(m.id), alt: "", loading: "lazy" }) : m.title || "Súbor"))),
-    !k.locked && p("div", { class: "pridavanie" }, galeria, fotoaparat,
-      p("button", { class: "tlacidlo", klik: () => galeria.click() }, ikona("pridaj"), "Z galérie"),
-      p("button", { class: "tlacidlo", klik: () => fotoaparat.click() }, ikona("foto"), "Odfotiť")));
+        jeObrazok(m) ? p("img", { src: obrazok(m.id), alt: "", loading: "lazy" }) : m.title || "Súbor"))));
 }
 
 // ── pridávanie ─────────────────────────────────────────────────────────────

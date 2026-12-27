@@ -1,8 +1,8 @@
 # ZASADY_VYVOJA.md
 
 Projekt: rodinný rodokmeň pre Android na základe programu Atavia 2
-Verzia dokumentu: 0.16 (27.12.2026)
-Stav: 0.7.0 so vzhľadom potvrdená. 0.10.0 s exportom potvrdená. 0.11.0 so skúšobnou rodinou a úpravami rozmiestnenia čaká na skúšku. Synchronizácia ostáva v pláne
+Verzia dokumentu: 0.17 (27.12.2026)
+Stav: 0.7.0 so vzhľadom potvrdená. 0.11.0 so skúšobnou rodinou a úpravami rozmiestnenia potvrdená. 0.12.0 s mapou, navigáciou a menším počtom tlačidiel čaká na skúšku. Synchronizácia ostáva v pláne
 
 ## 1. Rozhodnutia
 
@@ -34,11 +34,15 @@ Stav: 0.7.0 so vzhľadom potvrdená. 0.10.0 s exportom potvrdená. 0.11.0 so sk�
 | R24 | 27.12.2026 | Osoba sa odomyká len v ponuke ⋮, ikona zámku na karte iba ukazuje stav a zamyká. Ceruzka je pri každej časti karty odomknutej osoby | Aby nedošlo k náhodnému odomknutiu |
 | R25 | 27.12.2026 | Odobratý alebo vymenený portrét ostane medzi fotkami a dá sa znova vybrať, terajší je zaškrtnutý | Určil vlastník projektu |
 | R26 | 27.12.2026 | Rýchly odchod: šípka na karte ide rovno na zoznam, v ponuke ⋮ je Iný rodokmeň | Želanie vlastníka projektu |
-| R27 | 27.12.2026 | Dieťa, partner, rodič a súrodenec sa pridávajú tlačidlom priamo v ich časti karty | Vlastník projektu nenašiel, kde sa pridávajú deti |
+| R27 | 27.12.2026 | Dieťa, partner, rodič a súrodenec sa pridávajú priamo v ich časti karty (od 0.12.0 podľa R34) | Vlastník projektu nenašiel, kde sa pridávajú deti |
 | R28 | 27.12.2026 | Do PDF ide karta osoby aj strom. Export má prepínač na skrytie údajov žijúcich, predvolene zapnutý | Určil vlastník projektu |
 | R29 | 27.12.2026 | Skúšobný rodokmeň vymyslenej rodiny je súčasťou projektu (`vzorky/`) | Želanie vlastníka projektu, dá sa zdieľať aj skúšať bez skutočných údajov |
 | R30 | 27.12.2026 | Navigácia: Google Maps, Mapy.com a OsmAnd | Používa ich vlastník projektu |
 | R31 | 27.12.2026 | Kópia projektu je aj v počítači vlastníka medzi ostatnými projektmi, v priečinku `Rodokmen`. Hlavný zdroj ostáva GitHub | Želanie vlastníka projektu |
+| R32 | 27.12.2026 | Mapa má podklad OpenStreetMap z internetu s vypínačom, rovnako ako Atavia pre Windows | Schválil vlastník projektu |
+| R33 | 27.12.2026 | Dve ponuky ⋮: na karte len úkony s osobou, nad zoznamom len úkony s rodokmeňom. Horná ceruzka otvorí formulár hneď | Schválil vlastník projektu |
+| R34 | 27.12.2026 | Pridáva sa ikonou + bez textu pri nadpise (Rodičia, Súrodenci, Deti, Ďalší partner, Fotky). Tlačidiel má byť čo najmenej | Želanie vlastníka projektu |
+| R35 | 27.12.2026 | Popisy údajov sú červené a tučné, údaje majú farbu bežného písma | Popis splýval s vyplnenými údajmi |
 
 ## 2. Návrhy, ktoré ešte čakajú na schválenie
 
@@ -85,9 +89,14 @@ Stav: 0.7.0 so vzhľadom potvrdená. 0.10.0 s exportom potvrdená. 0.11.0 so sk�
 33. PDF kreslí aplikácia v okne knižnicou jsPDF s vlastnými písmami vo `web/pdf` (pripravuje ich `nastroje/pdf.py`). Strom v PDF používa to isté rozmiestnenie ako strom na obrazovke.
 34. GEDCOM vytvára jadro vo verzii 5.5.1. S fotkami vznikne ZIP.
 35. Rozmiestnenie stráži skúška `rozmery` na štyroch veľkostiach obrazovky: cieľ na prst aspoň 44 bodov, kontrast písma aspoň 4,5 : 1, žiadny skrátený názov, nič širšie než obrazovka. Hlavná ponuka musí byť vidieť celá bez posúvania.
-36. Pri viacerých partneroch má tlačidlo na pridanie dieťaťa v názve meno partnera. Pridanie cez ceruzku sa na druhého rodiča vždy opýta.
+36. Ikona + pri deťoch patrí k tomu partnerovi, pod ktorým je. Pridanie cez ponuku ⋮ sa na druhého rodiča vždy opýta. Keď osoba nemá rodičov, ponúkne sa otec aj matka.
 37. Nebezpečný úkon (odstránenie osoby) je v ponuke oddelený a farebne odlíšený.
 38. Skúšobná rodina má pevné kontrolné čísla vo `vzorky/README.md`. Keď sa zmení, treba zmeniť aj ich a skúšku.
+39. Podklad mapy sa sťahuje len pre oblasť na obrazovke, s názvom aplikácie v požiadavke, a uchová sa najmenej 7 a najviac 60 dní. Žiadne sťahovanie dopredu ani do zásoby (pravidlá OpenStreetMap, https://operations.osmfoundation.org/policies/tiles/, čítané 27.12.2026).
+40. Nápis © prispievatelia OpenStreetMap musí byť na mape vždy vidieť, kým je podklad zapnutý.
+41. Z rodokmeňa sa na internet neposiela nič, ani názvy miest. Navigácia dostane len miesto, na ktoré človek sám ťukol.
+42. Polohy sa nedopĺňajú samy. Aplikácia navrhne obec zo zoznamu v jadre, človek ju potvrdí a dá sa to vrátiť jedným krokom.
+43. Značky na mape nie sú štvorec ani kosoštvorec, tie patria mužovi a žene.
 
 ### Vzhľad (od 0.7.0)
 
@@ -95,7 +104,8 @@ Stav: 0.7.0 so vzhľadom potvrdená. 0.10.0 s exportom potvrdená. 0.11.0 so sk�
 - Nepoužívať modrú, tyrkysovú, zelenú a jantárovú: patria appkám HomeEnergies, BločekQR a Meniny.
 - Písma sú pribalené: Brygada 1918 na mená a nadpisy, Alegreya Sans na údaje. Obe pod licenciou OFL.
 - Muž je čierny štvorec, žena červený kosoštvorec. Rozlíšenie nikdy nesmie stáť len na farbe.
-- Červená značí niť a výber, hlavné tlačidlá sú čierne. Rohy najviac 4 body.
+- Popis údaja je tučný a červený (`--popis`), údaj obyčajný vo farbe bežného písma.
+- Červená značí niť, popisy a výber, hlavné tlačidlá sú čierne. Rohy najviac 4 body.
 - Ikony v aplikácii sú vlastné, v `web/ikony.js`: jeden rovný ťah, hranaté konce, mriežka 24 × 24. Tlačidlo len s ikonou musí mať názov pre čítačku obrazovky.
 - Vzor, stehy a ikonu vyrába `nastroje/vzor.py`. Vzor je vlastný.
 
@@ -113,7 +123,7 @@ Stav: 0.7.0 so vzhľadom potvrdená. 0.10.0 s exportom potvrdená. 0.11.0 so sk�
 - Aplikácia v časti O programe uvádza autora jadra, licenciu, vylúčenie záruky, odkaz na zdrojový kód a texty licencií všetkých súčastí.
 - Po každej zmene knižníc spustiť `nastroje/licencie.py`, ktorý texty zostaví nanovo.
 - Ku každému zverejnenému APK musí byť na GitHube presne ten zdrojový kód, z ktorého vzniklo.
-- Zemepisné údaje: GeoNames, CC BY 4.0.
+- Zemepisné údaje: GeoNames, CC BY 4.0. Podklad mapy: OpenStreetMap, ODbL.
 
 ## 5. Etapy
 
@@ -124,10 +134,10 @@ Stav: 0.7.0 so vzhľadom potvrdená. 0.10.0 s exportom potvrdená. 0.11.0 so sk�
 | E2 | Zápis: úprava osoby, pridanie rodiča, partnera, dieťaťa, Späť, súbor pre počítač | Zmena z mobilu je viditeľná v počítači a naopak. Splnené 27.12.2026 |
 | E3 | Fotky a fotenie dokumentov | Splnené 27.12.2026 |
 | E4 | Strom na dotyk | Prechod medzi príbuznými ťuknutím. Splnené 27.12.2026 |
-| E5 | Úplné úpravy, väzby, filtre, nastavenia (0.8.0), zámky a karta (0.8.1) | Všetko okrem prameňov sa dá zapísať v mobile. Čaká na skúšku |
-| E6 | Výročia, časová os, štatistiky (0.9.0) | Počty súhlasia s Ataviou na počítači. Čaká na skúšku |
-| E7 | Export do GEDCOM a PDF (0.10.0) | GEDCOM z aplikácie otvorí iný program s rovnakým počtom osôb. Čaká na skúšku |
-| E8 | Mapa miest z rodokmeňa, otvorenie miesta v navigácii (0.12.0) | Ťuknutie na miesto otvorí navigáciu na správnom mieste |
+| E5 | Úplné úpravy, väzby, filtre, nastavenia (0.8.0), zámky a karta (0.8.1) | Všetko okrem prameňov sa dá zapísať v mobile. Vydané, skúšky vlastníka projektu po 0.11.0 sedia |
+| E6 | Výročia, časová os, štatistiky (0.9.0) | Počty súhlasia s Ataviou na počítači. Vydané, porovnanie s počítačom vlastník projektu výslovne nepotvrdil |
+| E7 | Export do GEDCOM a PDF (0.10.0) | GEDCOM z aplikácie otvorí iný program s rovnakým počtom osôb. Vydané, iný program neoverený |
+| E8 | Mapa miest z rodokmeňa, otvorenie miesta v navigácii (0.12.0) | Ťuknutie na miesto otvorí navigáciu na správnom mieste. Čaká na skúšku |
 | E9 | Pramene a zlúčenie zdvojených osôb | Posledné rozdiely v úpravách oproti počítaču |
 | Plán | Synchronizácia cez Disk Google (časť 9) | Zmeny z telefónu a tabletu sú po dvoch synchronizáciách v oboch |
 
@@ -203,9 +213,15 @@ Potvrdené vlastníkom projektu 27.12.2026: skúška 0.10.0 sedí.
 
 Aplikácia 0.11.0, overené 27.12.2026: 17 skúšok, z toho jedna na kontrolných číslach skúšobnej rodiny (26 osôb, 14 žijúcich, 6 generácií, 6 výročí za 30 dní). Rozmery premerané na 360 × 740, 412 × 892, 800 × 1280 a 1280 × 800, svetlý aj tmavý vzhľad.
 
+Potvrdené vlastníkom projektu 27.12.2026: skúška 0.11.0 sedí.
+
+Aplikácia 0.12.0, overené 27.12.2026: 19 skúšok na vymyslenej rodine a celé ovládanie v Chrome, svetlý aj tmavý vzhľad. Skúšobná rodina má na mape 12 miest a 1 bez polohy (Halič), Čadca má 5 osôb a 9 udalostí. Značka je na bode vypočítanom zo súradníc. Podklad v prehliadači je náhradný, skutočný server sa skúša pri zostavení na GitHube.
+
 Neoverené:
+- otvorenie miesta v Google Maps, Mapy.com a OsmAnd na skutočnom zariadení,
+- podklad mapy na skutočnom zariadení,
 - načítanie GEDCOM v inom rodokmeňovom programe,
-- verzia 0.11.0 na skutočnom zariadení, najmä väčšie písmo a vzhľad opačný než má zariadenie,
+- väčšie písmo a vzhľad opačný než má zariadenie na skutočnom zariadení,
 - prevod stromov uložených v pôvodnom programe,
 - tablety a telefóny s 32-bitovým systémom, prvé APK je len pre 64-bitové,
 - rýchlosť pri rodokmeni s tisíckami osôb.
@@ -244,6 +260,7 @@ Program pre Windows sa synchronizácie nezúčastní (R17). Z počítača a doň
 
 ## 10. História dokumentu
 
+- 0.17 (27.12.2026): rozhodnutia R32 až R35, pravidlo 36 zmenené, 39 až 43 nové, verzia 0.12.0.
 - 0.16 (27.12.2026): rozhodnutia R29 až R31, pravidlá 35 až 38, zistenia o mape v Atavii pre Windows, verzia 0.11.0.
 - 0.15 (27.12.2026): rozhodnutia R27 a R28, pravidlá 32 až 34, verzia 0.10.0.
 - 0.14 (27.12.2026): rozhodnutia R24 až R26, pravidlá 26 a 27 zmenené, 30 a 31 nové, verzia 0.9.0.

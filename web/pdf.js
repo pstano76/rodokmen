@@ -367,14 +367,3 @@ async function exportStromu(id, smer) {
   if (v) await ulozPdf(() => stromPdf(koren, smer, v), `${koren.osoba.name || "Bez mena"} - ${smer}`);
 }
 let v0; // voľby otvoreného okna stromu
-
-async function ponukaExportu() {
-  const k = kartaOsoby?.person.id === otvorena ? kartaOsoby : null;
-  const moznosti = [
-    k && [{ ikona: "osoba", text: "Karta osoby do PDF", popis: k.person.name }, () => exportKarty(k)],
-    k && [{ ikona: "strom", text: "Strom do PDF", popis: "Otvorí strom, smer a generácie si nastavíš tam" }, () => otvorStrom(k.person.id)],
-    [{ ikona: "uloz", text: "Celý rodokmeň do GEDCOM", popis: "Pre iné rodokmeňové programy" }, exportGedcom],
-  ].filter(Boolean);
-  const v = await vyberMoznost("Export", moznosti.map(([m]) => m));
-  if (v !== null) await moznosti[v][1]();
-}

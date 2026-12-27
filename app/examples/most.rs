@@ -67,6 +67,11 @@ fn main() {
             }
             "vyrocia" => von(k.vyrocia(z(&u["dnes"]), z(&u["dni"]))),
             "statistika" => von(k.statistika(z(&u["dnes"]))),
+            "mapa_miest" => von(k.mapa(z(&u["okolo"]))),
+            "navrhy_poloh" => von(k.navrhy_poloh()),
+            "dopln_polohy" => von(k.dopln_polohy(&z::<Vec<_>>(&u["polohy"]))),
+            "zdroj_mapy" => json!({ "ok": null }),
+            "naviguj" => von(k.odkaz_na_miesto(u["miesto"].as_str().unwrap())),
             "casova_os" => von(k.casova_os(z(&u["okolo"]))),
             "skupiny" => von(k.skupiny()),
             "podklad" => von(k.podklad()),

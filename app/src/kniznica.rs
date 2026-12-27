@@ -12,6 +12,8 @@ use atavia_core::gedcom::{GedcomExport, GedcomExportOptions, GedcomVersion};
 use atavia_core::legacy::LegacyError;
 use atavia_core::media::{MediaEdit, MediaItem, NewMedia, PortraitChange};
 use atavia_core::model::ChildRelation;
+use atavia_core::places::gazetteer::{CoordinateItem, CoordinateProposal};
+use atavia_core::places::map::MapData;
 use atavia_core::safety::{BackupInfo, Backups};
 use atavia_core::search::groups::GroupFill;
 use atavia_core::timeline::TimelineData;
@@ -124,6 +126,13 @@ pub fn nazov_suboru(nazov: &str) -> String {
         .collect();
     let n = n.trim().trim_matches('.').trim();
     if n.is_empty() { "Rodokmeň" } else { n }.to_string()
+}
+
+#[derive(Debug, Serialize)]
+pub struct NavrhyPoloh {
+    pub navrhy: Vec<CoordinateProposal>,
+    /// Číslo a názov miesta, ktoré zoznam obcí nepozná.
+    pub nenajdene: Vec<(i64, String)>,
 }
 
 /// Viac krokov jadra, ktoré sú pre človeka jedna zmena. Späť a Znova ich prejde naraz.
@@ -936,11 +945,8 @@ impl Kniznica {
         Ok(self.store()?.tree_statistics(dnes)?)
     }
 
-    /// Životy na osi rokov: celý rodokmeň, alebo osoba s rodičmi, súrodencami, partnermi a deťmi.
-    pub fn casova_os(&self, okolo: Option<i64>) -> Result<TimelineData, Chyba> {
-        let Some(id) = okolo else {
-            return Ok(self.store()?.timeline(None)?);
-        };
+    /// Osoba s rodičmi, súrodencami, partnermi a deťmi.
+    fn blizki(&self, id: i64) -> Result<Vec<i64>, Chyba> {
         let k = self.karta(id)?;
         let mut ludia = vec![id];
         for r in &k.parents {
@@ -955,7 +961,42 @@ impl Kniznica {
         for z in &k.unions {
             ludia.extend(z.partner.iter().chain(&z.children).map(|o| o.id));
         }
-        Ok(self.store()?.timeline(Some(&ludia))?)
+        Ok(ludia)
+    }
+
+    /// Životy na osi rokov: celý rodokmeň, alebo osoba s blízkymi.
+    pub fn casova_os(&self, okolo: Option<i64>) -> Result<TimelineData, Chyba> {
+        let ludia = okolo.map(|id| self.blizki(id)).transpose()?;
+        Ok(self.store()?.timeline(ludia.as_deref())?)
+    }
+
+    /// Miesta udalostí s polohou aj bez nej.
+    pub fn mapa(&self, okolo: Option<i64>) -> Result<MapData, Chyba> {
+        let ludia = okolo.map(|id| self.blizki(id)).transpose()?;
+        Ok(self.store()?.map_data(ludia.as_deref(), None)?)
+    }
+
+    /// Miesta bez polohy: čo navrhuje zoznam obcí a čo v ňom nie je.
+    pub fn navrhy_poloh(&self) -> Result<NavrhyPoloh, Chyba> {
+        let store = self.store()?;
+        let navrhy = store.coordinate_proposals(None)?;
+        let nenajdene = store
+            .places_overview()?
+            .into_iter()
+            .filter(|m| m.data.lat.is_none() && !navrhy.iter().any(|n| n.place == m.id))
+            .map(|m| (m.id, m.data.name))
+            .collect();
+        Ok(NavrhyPoloh { navrhy, nenajdene })
+    }
+
+    pub fn dopln_polohy(&mut self, polohy: &[CoordinateItem]) -> Result<Zmeneny, Chyba> {
+        self.zmen(|s| s.set_place_coordinates(polohy).map(|()| None))
+    }
+
+    /// Odkaz na otvorenie miesta v navigácii.
+    pub fn odkaz_na_miesto(&self, miesto: &str) -> Result<String, Chyba> {
+        let poloha = self.store()?.place_coordinates()?.get(miesto).copied();
+        Ok(crate::mapa::odkaz_navigacie(miesto, poloha))
     }
 
     pub fn uprav_zvazok(

@@ -48,6 +48,11 @@ jobs:
           cargo test -p rodokmen
           cargo test -p atavia-core --test legacy_import --test legacy_generated --test password --test edit
 
+      # jedna dlaždica zo servera OpenStreetMap; jeho výpadok nesmie zastaviť vydanie
+      - name: Podklad mapy zo skutočného servera
+        continue-on-error: true
+        run: cargo test -p rodokmen --lib -- --ignored --nocapture skutocny_server
+
       - name: Nástroje pre Android
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK" > /dev/null || true

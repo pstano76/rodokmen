@@ -1,7 +1,7 @@
 "use strict";
 // Prehľady nad celým rodokmeňom: výročia, časová os, štatistiky. Počíta ich jadro.
 
-const ZALOZKY = { vyrocia: "Výročia", os: "Časová os", statistiky: "Štatistiky" };
+const ZALOZKY = { vyrocia: "Výročia", os: "Časová os", mapa: "Mapa", statistiky: "Štatistiky" };
 let zalozka = "vyrocia";
 let prehladZiadost = 0;
 const vyrociaVolby = { dni: "30", co: "" };
@@ -17,6 +17,7 @@ function otvorPrehlad(ktory = zalozka) {
   // časová os začne pri otvorenej osobe, celý rodokmeň je na ťuknutie
   osVolby.okolo = otvorena;
   osVolby.mierka = null;
+  if (ktory !== "mapa") mapaVolby.pohlad = mapaVolby.vybrane = null;
   vojdi({ stav: "prehlad" });
   ukazPrehlad(ktory);
 }
@@ -46,7 +47,7 @@ async function ukazPrehlad(ktory = zalozka) {
     telo);
   $("prehlad").hidden = false;
   try {
-    const obsah = await { vyrocia: obsahVyroci, os: obsahOsi, statistiky: obsahStatistik }[ktory](telo);
+    const obsah = await { vyrocia: obsahVyroci, os: obsahOsi, mapa: obsahMapy, statistiky: obsahStatistik }[ktory](telo);
     if (moja === prehladZiadost) telo.replaceChildren(...[obsah].flat().filter(Boolean));
     if (moja === prehladZiadost) telo.dispatchEvent(new Event("hotovo"));
   } catch (e) {

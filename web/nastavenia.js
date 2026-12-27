@@ -1,7 +1,7 @@
 "use strict";
 // Nastavenia zariadenia, otvoreného rodokmeňa a údaje o programe.
 
-const PREDVOLENE = { vzhlad: "system", pismo: "bezne", start: "zoznam", posledny: null };
+const PREDVOLENE = { vzhlad: "system", pismo: "bezne", start: "zoznam", posledny: null, podklad: true };
 let nastavenia = { ...PREDVOLENE };
 const tmavySystem = matchMedia("(prefers-color-scheme: dark)");
 
@@ -23,6 +23,8 @@ async function zmenNastavenie(zmena) {
 }
 
 const NOVINKY = [
+  "Mapa miest z rodokmeňa a otvorenie miesta v navigácii",
+  "Menej tlačidiel: pridávanie ikonou + pri nadpise, samostatná ponuka pre osobu a pre rodokmeň",
   "Prehľadnejšie: celá ponuka naraz, vymazanie hľadania jedným ťuknutím, pri viacerých partneroch vidieť, čie dieťa pridávaš",
   "Tlačidlá na pridanie dieťaťa, partnera, rodiča a súrodenca priamo na karte",
   "Export: GEDCOM pre iné programy, karta osoby a strom do PDF",
@@ -80,11 +82,12 @@ async function ukazNastavenia() {
       skupinaPoli("Po spustení",
         prepinac("Ukázať", { zoznam: "Zoznam rodokmeňov", posledny: "Naposledy otvorený" }, nastavenia.start, (start) => zmenNastavenie({ start }))),
       skupinaPoli("Súkromie",
-        p("p", {}, "Aplikácia nič neposiela na internet, nemá reklamy ani meranie. Rodokmene a zálohy sú len v tomto zariadení. Von sa dostane iba súbor, ktorý sám uložíš.")),
+        p("p", {}, "Z rodokmeňa sa na internet nič neposiela, aplikácia nemá reklamy ani meranie. Mapa sťahuje len obrázky podkladu z OpenStreetMap, server pri tom vidí, ktorú oblasť si pozeráš. Dá sa to vypnúť priamo na mape. Rodokmene a zálohy sú len v tomto zariadení. Von sa dostane iba súbor, ktorý sám uložíš.")),
       skupinaPoli("O programe",
         p("p", {}, p("b", {}, `Rodokmeň ${verzia}`)),
         p("p", {}, "Nie je to oficiálna verzia Atavie. Databázu a prevody zabezpečuje jadro programu Atavia 2 (verzia 2.1.26), © Martin „Nethar“ Doležal. Obrazovky pre Android sú nové, od 27. 12. 2026."),
         p("p", {}, "Slobodný softvér pod licenciou GPL-3.0 alebo novšou, bez akejkoľvek záruky. Môžeš ho šíriť aj meniť podľa tejto licencie."),
+        p("p", {}, "Podklad mapy © prispievatelia OpenStreetMap, licencia ODbL (openstreetmap.org/copyright). Polohy obcí: GeoNames, CC BY 4.0."),
         p("p", { class: "adresa" }, "Zdrojový kód: https://github.com/pstano76/rodokmen"),
         p("h3", {}, "Čo je nové"), p("ul", {}, NOVINKY.map((x) => p("li", {}, x))),
         p("button", { class: "tlacidlo", klik: licencie }, "Zobraziť licencie"))));

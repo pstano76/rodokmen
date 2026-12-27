@@ -28,15 +28,15 @@ async function spusti(rozmer, subor = vzorka) {
   const prehliadac = await chromium.launch({ executablePath: "/usr/bin/google-chrome", args: ["--no-sandbox"] });
   const s = await (await prehliadac.newContext({ viewport: rozmer, colorScheme: process.env.TMAVY ? "dark" : "light", hasTouch: true, locale: "sk", timezoneId: "Europe/Bratislava" })).newPage();
   s.setDefaultTimeout(7000);
-  const chyby = [];
+  const chyby = [], dlazdice = [];
   s.on("pageerror", (e) => chyby.push(String(e)));
   s.on("console", (m) => m.type() === "error" && chyby.push(m.text()));
   await s.exposeFunction("__volaj", volaj);
   await s.addInitScript(() => {
     window.__TAURI__ = {
       core: {
-        invoke: async (p, u) => { const r = await window.__volaj(p, u); if ("chyba" in r) throw r.chyba; return r.ok; },
-        convertFileSrc: (c) => `http://app.test/media/${c}`,
+        invoke: async (p, u) => { const r = await window.__volaj(p, u); if ("chyba" in r) throw r.chyba; if (p === "naviguj") window.__otvorene = r.ok; return r.ok; },
+        convertFileSrc: (c, protokol) => `http://app.test/${protokol ?? "media"}/${c}`,
       },
       app: { getVersion: async () => "skúška" },
     };
@@ -48,18 +48,41 @@ async function spusti(rozmer, subor = vzorka) {
       const { ok } = await volaj("obrazok", { strom, id });
       return r.fulfill(ok ? { contentType: "image/jpeg", body: Buffer.from(ok) } : { status: 404 });
     }
+    if (cesta.startsWith("/mapa/")) {
+      dlazdice.push(cesta.slice(6));
+      return r.fulfill({ contentType: "image/svg+xml", body: `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><path fill="#e9efe4" stroke="#b9c7ad" d="M0 0h256v256H0z"/><path fill="none" stroke="#cfd8e6" stroke-width="9" d="M0 90Q128 40 256 150"/><text x="12" y="30" font-size="18" fill="#7d8c74">${cesta.slice(6)}</text></svg>` });
+    }
     const f = join(WEB, cesta === "/" ? "index.html" : cesta);
     try {
       return await r.fulfill({ headers: { "Content-Security-Policy": CSP }, body: readFileSync(f), contentType: { ".js": "text/javascript", ".css": "text/css", ".html": "text/html", ".svg": "image/svg+xml", ".woff2": "font/woff2" }[extname(f)] ?? "text/plain" });
     } catch { return r.fulfill({ status: 404 }); }
   });
   await s.goto("http://app.test/");
-  return { s, volaj, chyby, von: join(tmp, "von.atavia"), koniec: async () => { await prehliadac.close(); jadro.stdin.end(); } };
+  return { s, volaj, chyby, dlazdice, von: join(tmp, "von.atavia"), koniec: async () => { await prehliadac.close(); jadro.stdin.end(); } };
 }
 
 const tuk = (s, meno) => s.getByRole("button", { name: meno, exact: true }).filter({ visible: true }).first().click();
+/** Ťuknutie vedľa výsuvného zoznamu ho zavrie. */
+const zatvorZoznam = async (s) => {
+  if (!(await s.locator("#clona").isVisible())) return;
+  const { width, height } = s.viewportSize();
+  await s.mouse.click(width - 8, height * 0.6);
+  await s.locator("#clona").waitFor({ state: "hidden" });
+};
 /** Úkon z ponuky úprav osoby. */
-const ukon = async (s, meno) => { await tuk(s, "Úpravy osoby"); await s.locator("#okno").getByRole("button", { name: meno }).click(); };
+const ukon = async (s, meno) => {
+  await zatvorZoznam(s);
+  if (meno === "Upraviť údaje") return tuk(s, "Upraviť osobu");
+  await tuk(s, "Ponuka osoby");
+  await s.locator("#okno").getByRole("button", { name: meno }).click();
+};
+/** Úkon z ponuky rodokmeňa. Na výšku je ponuka vo výsuvnom zozname. */
+const vRodokmeni = async (s, meno, predTym) => {
+  if (!(await s.locator("#ponuka").isVisible())) await tuk(s, "Zoznam osôb");
+  await s.locator("#ponuka").click();
+  await predTym?.();
+  await s.locator("#okno").getByRole("button", { name: meno }).click();
+};
 const nadpis = (s) => s.locator("#karta .hlavicka h1");
 const text = async (s, t) => s.getByText(t).filter({ visible: true }).first().waitFor({ timeout: 5000 });
 
@@ -151,13 +174,10 @@ async function telefon() {
   await text(s, "1.5.1370");
 
   // súbor a zálohy
-  await s.locator("#karta").getByRole("button", { name: "Ponuka" }).click();
-  await foto("ponuka");
-  await s.getByRole("button", { name: /^Uložiť súbor/ }).click();
+  await vRodokmeni(s, /^Uložiť súbor/, () => foto("ponuka"));
   await text(s, "Súbor je uložený");
   assert.equal(await s.locator("#ozvena").textContent(), "Súbor je uložený");
-  await s.locator("#karta").getByRole("button", { name: "Ponuka" }).click();
-  await s.getByRole("button", { name: /^Zálohy/ }).click();
+  await vRodokmeni(s, /^Zálohy/);
   await foto("zalohy");
   await s.locator(".moznosti button").first().click();
   await tuk(s, "Obnoviť");
@@ -181,8 +201,7 @@ async function telefon() {
   await tuk(s, "Uložiť");
   await s.locator("#karta .oddiel").getByText("Mobilná").first().waitFor();
   const nahrad = async () => {
-    await s.locator("#karta").getByRole("button", { name: "Ponuka" }).click();
-    await s.getByRole("button", { name: /^Nahradiť novším súborom/ }).click();
+    await vRodokmeni(s, /^Nahradiť novším súborom/);
     await text(s, "V novom súbore nie sú: Mobilná.");
   };
   await nahrad();
@@ -440,7 +459,7 @@ async function strom() {
   // osoba dole otvorí kartu a Späť vráti strom
   await s.locator(".predok[data-hlavny]").click();
   await s.locator("#strom").waitFor({ state: "hidden" });
-  await s.getByRole("button", { name: "Úpravy osoby" }).waitFor();
+  await s.getByRole("button", { name: "Upraviť osobu" }).waitFor();
   await s.goBack();
   await s.locator(".predok[data-hlavny]").waitFor();
   await s.goBack();
@@ -636,7 +655,7 @@ async function upravy() {
   assert.deepEqual([k.parents[0].siblings.length, k.parents[0].paternal_half_siblings.length], [bolo + 1, bolo2 + 1]);
 
   // väzby: adoptívny otec, odpojenie matky
-  await tuk(s, "Úpravy osoby");
+  await tuk(s, "Ponuka osoby");
   await foto("ukony");
   await s.getByRole("button", { name: /^Rodinné väzby/ }).click();
   await foto("vazby");
@@ -662,7 +681,7 @@ async function upravy() {
   await tuk(s, "Odomknutá osoba, zamknúť");
   await s.getByRole("button", { name: "Osoba je zamknutá" }).waitFor();
   assert.ok(Math.abs(await s.evaluate(() => document.querySelector("#karta").scrollTop) - poloha) < 60);
-  assert.equal(await s.getByRole("button", { name: "Úpravy osoby" }).count(), 0);
+  assert.equal(await s.getByRole("button", { name: "Upraviť osobu" }).count(), 0);
   await s.waitForTimeout(300);
   await foto("zamknuta");
   // ťuknutie na zámok neodomkne, len poradí; odomyká sa v ponuke
@@ -670,10 +689,10 @@ async function upravy() {
   await tuk(s, "Osoba je zamknutá");
   await text(s, /Odomkneš ju v ponuke/);
   assert.equal((await karta(161)).locked, true);
-  await s.locator("#karta").getByRole("button", { name: "Ponuka" }).click();
+  await tuk(s, "Ponuka osoby");
   await foto("ponuka-zamknutej");
   await s.getByRole("button", { name: /^Odomknúť osobu/ }).click();
-  await s.getByRole("button", { name: "Úpravy osoby" }).waitFor();
+  await s.getByRole("button", { name: "Upraviť osobu" }).waitFor();
 
   // osoba bez väzby
   const osob = (await volaj("stromy")).ok[0].osob;
@@ -755,7 +774,7 @@ async function nastavenia() {
   // úvodná osoba z karty
   await s.fill("#hladaj", "babenberska ida");
   await s.locator("#osoby .osoba").first().click();
-  await s.locator("#karta").getByRole("button", { name: "Ponuka" }).click();
+  await tuk(s, "Ponuka osoby");
   await s.getByRole("button", { name: /^Nastaviť ako úvodnú osobu/ }).click();
   await s.locator(".uvodna").waitFor();
   await s.goBack();
@@ -805,7 +824,7 @@ async function nastavenia() {
   await s.goBack();
   if (await s.getByText("Zahodiť rozpísané zmeny?").count()) await tuk(s, "Zahodiť");
   await s.locator(".hlavicka").waitFor();
-  await s.locator("#karta").getByRole("button", { name: "Ponuka" }).click();
+  await tuk(s, "Ponuka osoby");
   await s.getByRole("button", { name: /^Zrušiť úvodnú osobu/ }).click();
   await s.locator(".uvodna").waitFor({ state: "detached" });
   assert.equal((await volaj("otvor", { id: 1, heslo: null })).ok.uvodna, null);
@@ -869,7 +888,7 @@ async function karta() {
     await nadpis(s).waitFor();
     assert.equal(await panel.isVisible(), false);
     // ponuka sa zatvorí ťuknutím mimo, okno s textom nie
-    await tuk(s, "Úpravy osoby");
+    await tuk(s, "Ponuka osoby");
     await foto("ponuka");
     await s.mouse.click(5, 5);
     await s.locator("#okno").waitFor({ state: "hidden" });
@@ -929,8 +948,8 @@ async function prehlady() {
     await s.fill("#hladaj", "karel 1316");
     await s.locator("#osoby .osoba").first().click();
     await s.waitForFunction(() => document.querySelector("#karta h1")?.textContent.includes("Karel IV."));
-    await (meno === "telefon" ? s.locator("#karta").getByRole("button", { name: "Ponuka" }) : s.locator("#ponuka")).click();
-    await s.locator("#okno").getByRole("button", { name: /^Prehľady/ }).click();
+    if (meno === "telefon") await tuk(s, "Zoznam osôb");
+    await s.locator("#prehlady").click();
     await tuk(s, "Časová os");
     const os = (await volaj("casova_os", { okolo: 161 })).ok;
     await s.waitForFunction((n) => document.querySelectorAll(".os-osoba").length === n, os.persons.length);
@@ -957,9 +976,8 @@ async function prehlady() {
       assert.equal(await s.locator("#karta").isVisible(), false);
       await s.locator("#osoby .osoba").first().click();
       await s.locator("#karta h1").waitFor();
-      await s.locator("#karta").getByRole("button", { name: "Ponuka" }).click();
-    } else await s.locator("#ponuka").click();
-    await s.getByRole("button", { name: /^Iný rodokmeň/ }).click();
+    }
+    await vRodokmeni(s, /^Iný rodokmeň/);
     await s.locator(".strom").waitFor();
     assert.equal(await s.evaluate(() => history.state), null, "ďalšie Späť už zavrie aplikáciu");
     assert.deepEqual(chyby, []);
@@ -978,7 +996,7 @@ async function deti() {
   await nadpis(s).waitFor();
   // dieťa ku konkrétnej manželke, bez otázky na druhého rodiča
   const pred = await karta();
-  assert.deepEqual(await s.locator(".pridavanie button", { hasText: "Pridať dieťa" }).allTextContents(), pred.unions.map((z) => `Pridať dieťa (${z.partner.given})`));
+  assert.deepEqual(await s.getByRole("button", { name: /^Pridať dieťa/ }).evaluateAll((e) => e.map((x) => x.title)), pred.unions.map((z) => `Pridať dieťa (${z.partner.given})`));
   const i = 2;
   const tlacidlo = s.getByRole("button", { name: "Pridať dieťa" }).nth(i);
   await tlacidlo.scrollIntoViewIfNeeded();
@@ -1005,12 +1023,12 @@ async function deti() {
   await tuk(s, "Uložiť");
   await s.locator("#karta .osoba", { hasText: "Ďalšie" }).waitFor();
   // osoba bez rodičov: najprv matka, potom otec
-  await s.locator("#karta").getByRole("button", { name: "Ponuka" }).click();
-  await s.getByRole("button", { name: /^Pridať osobu bez väzby/ }).click();
+  await vRodokmeni(s, /^Pridať osobu bez väzby/);
   await s.getByLabel("Meno", { exact: true }).fill("Sirota");
   await tuk(s, "Uložiť");
   await s.waitForFunction(() => document.querySelector("#karta h1")?.textContent.includes("Sirota"));
-  await tuk(s, "Pridať matku");
+  await tuk(s, "Pridať rodiča");
+  await s.locator("#okno").getByRole("button", { name: "Matka" }).click();
   await s.getByLabel("Meno", { exact: true }).fill("Mama");
   await tuk(s, "Uložiť");
   await s.locator("#karta .osoba", { hasText: "Mama" }).waitFor();
@@ -1023,7 +1041,7 @@ async function deti() {
   assert.equal(await s.getByRole("button", { name: /^Pridať (otca|matku)$/ }).count(), 0);
   await tuk(s, "Odomknutá osoba, zamknúť");
   await s.getByRole("button", { name: "Osoba je zamknutá" }).waitFor();
-  assert.equal(await s.locator(".pridavanie").count(), 0);
+  assert.equal(await s.locator("#karta .pero").count(), 0);
   assert.deepEqual(chyby, []);
   await koniec();
 }
@@ -1032,7 +1050,7 @@ async function vystupy() {
   const { s, volaj, chyby, von, koniec } = await spusti({ width: 412, height: 892 });
   const foto = (m) => s.screenshot({ path: join(snimky, `export-${m}.png`) });
   const okno = s.locator("#okno");
-  const ponuka = async (co) => { await s.locator("#karta").getByRole("button", { name: "Ponuka" }).click(); await okno.getByRole("button", { name: /^Export/ }).click(); await foto("ponuka"); await okno.getByRole("button", { name: co }).click(); };
+  const zatvorPanel = async () => { if (await s.locator("#clona").isVisible()) await s.mouse.click(405, 500); };
   const uloz = async (sprava) => { await okno.getByRole("button", { name: "Uložiť" }).click(); await s.locator("#ozvena", { hasText: sprava }).waitFor({ timeout: 60000 }); await s.locator("#ozvena").evaluate((e) => { e.hidden = true; }); };
   const pdf = (meno) => { copyFileSync(`${von}.pdf`, join(snimky, `${meno}.pdf`)); return execFileSync("pdftotext", ["-layout", `${von}.pdf`, "-"]).toString().normalize("NFC"); };
   const strana = () => { const m = /Page size:\s+([\d.]+) x ([\d.]+)/.exec(execFileSync("pdfinfo", [`${von}.pdf`]).toString()); return [m[1], m[2]].map((x) => Math.round(x * 0.35278)); };
@@ -1046,19 +1064,20 @@ async function vystupy() {
   assert.ok(pridany);
   await s.evaluate(async () => { await ukazOsobu(161); });
 
-  await ponuka(/^Celý rodokmeň do GEDCOM/);
+  await vRodokmeni(s, /^Export do GEDCOM/);
   await foto("gedcom");
   await uloz(/^GEDCOM je uložený: 306 osôb/);
   let ged = readFileSync(`${von}.ged`, "utf8");
   assert.equal(ged.match(/^0 @.*@ INDI/gm).length, 306);
   assert.ok(ged.includes("Ľubica") && !ged.includes("1977"));
-  await ponuka(/^Celý rodokmeň do GEDCOM/);
+  await vRodokmeni(s, /^Export do GEDCOM/);
   await okno.getByLabel("Skryť údaje žijúcich osôb").uncheck();
   await uloz(/^GEDCOM je uložený/);
   ged = readFileSync(`${von}.ged`, "utf8");
   assert.ok(ged.includes("1977"));
 
-  await ponuka(/^Karta osoby do PDF/);
+  await zatvorPanel();
+  await ukon(s, /^Karta do PDF/);
   await foto("karta");
   await okno.getByLabel("Pridať fotky").check();
   await uloz("PDF je uložené");
@@ -1066,12 +1085,13 @@ async function vystupy() {
   assert.deepEqual(strana(), [210, 297]);
   for (const x of ["Karel IV. Lucemburský", "Eliška Přemyslovna", "Ľubica Žijúca", "Rodičia", "Súrodenci", "Poznámky", "Fotky", "† 29.11.1378"]) assert.ok(t.includes(x), `v PDF chýba: ${x}`);
   assert.ok(!t.includes("1977"), "dátum žijúcej osoby je skrytý");
-  await ponuka(/^Karta osoby do PDF/);
+  await zatvorPanel();
+  await ukon(s, /^Karta do PDF/);
   await okno.getByLabel("Skryť údaje žijúcich osôb").uncheck();
   await uloz("PDF je uložené");
   assert.ok(pdf("karta-vsetko").includes("7.8.1977"));
 
-  await ponuka(/^Strom do PDF/);
+  await tuk(s, "Strom");
   for (const [smer, osob] of [["Predkovia", null], ["Potomkovia", null]]) {
     await s.getByLabel(smer).check();
     await s.locator("#strom .predok").first().waitFor();
@@ -1142,8 +1162,8 @@ async function audit(meno, rozmer) {
   await otvor("vzorkovsky jan"); await zaber("06-jan");
   await s.locator("#karta").evaluate((e) => e.scrollBy(0, 700)); await zaber("07-jan-nizsie");
   await s.locator("#karta").evaluate((e) => e.scrollTo(0, 1e6)); await zaber("08-jan-dole");
-  await tuk(s, "Úpravy osoby"); await zaber("09-ukony");
-  await s.locator("#okno").getByRole("button", { name: "Upraviť údaje" }).click(); await zaber("10-formular");
+  await tuk(s, "Ponuka osoby"); await zaber("09-ukony");
+  await s.keyboard.press("Escape"); await tuk(s, "Upraviť osobu"); await zaber("10-formular");
   await s.locator("#karta").evaluate((e) => e.scrollBy(0, 1100)); await zaber("11-formular-nizsie");
   await tuk(s, "Zrušiť úpravu"); await s.waitForTimeout(300);
   await tuk(s, "Pridať dieťa (Mária)"); await zaber("12-dieta"); await tuk(s, "Zrušiť úpravu"); await s.waitForTimeout(300);
@@ -1151,7 +1171,7 @@ async function audit(meno, rozmer) {
   if (!siroky) { await tuk(s, "Zoznam osôb"); await zaber("15-panel"); await s.goBack(); await s.waitForTimeout(300); await tuk(s, "Späť na zoznam"); }
   await otvor("jozef"); await zaber("16-zamknuta");
   if (!siroky) await tuk(s, "Späť na zoznam");
-  await s.locator("#prehlady").click(); await zaber("17-vyrocia"); await tuk(s, "Časová os"); await zaber("18-os"); await tuk(s, "Štatistiky"); await zaber("19-stat"); await tuk(s, "Späť"); await s.waitForTimeout(300);
+  await s.locator("#prehlady").click(); await zaber("17-vyrocia"); await tuk(s, "Časová os"); await zaber("18-os"); await tuk(s, "Mapa"); await zaber("22-mapa"); await tuk(s, "Štatistiky"); await zaber("19-stat"); await tuk(s, "Späť"); await s.waitForTimeout(300);
   await s.locator("#ponuka").click(); await s.locator("#okno").getByRole("button", { name: /^Nastavenia/ }).click(); await zaber("20-nastavenia"); await s.goBack(); await s.waitForTimeout(300);
   await s.locator("#ponuka").click(); await s.locator("#okno").getByRole("button", { name: /^Iný rodokmeň/ }).click(); await zaber("21-rodokmene");
   assert.deepEqual(chyby, []);
@@ -1165,6 +1185,102 @@ async function rozmery() {
   await audit("tablet", { width: 1280, height: 800 });
 }
 
+async function mapa() {
+  for (const [meno, rozmer] of [["telefon", { width: 412, height: 892 }], ["tablet", { width: 1280, height: 800 }]]) {
+    const { s, volaj, chyby, dlazdice, koniec } = await spusti(rozmer, SKUSOBNA);
+    const foto = (m) => s.screenshot({ path: join(snimky, `mapa-${meno}-${m}.png`) });
+    await tuk(s, "Otvoriť súbor");
+    await nadpis(s).waitFor();
+    if (meno === "telefon") await tuk(s, "Späť na zoznam");
+    await s.locator("#prehlady").click();
+    await tuk(s, "Mapa");
+    if (meno === "tablet") { await s.locator(".znacka").first().waitFor(); await s.getByLabel("Všetkých").click(); }
+    await text(s, /^12 miest/);
+    const miest = () => s.evaluate(() => [...document.querySelectorAll(".znacka")].reduce((n, e) => n + e.miesta.length, 0));
+    assert.equal(await miest(), 12);
+    await s.waitForTimeout(500);
+    await foto("vsetko");
+    // celý svet od Pittsburghu po Slovensko: všetky značky sú na obrazovke
+    const vidiet = () => s.evaluate(() => { const r = document.querySelector(".mapa").getBoundingClientRect(); return [...document.querySelectorAll(".znacka i")].every((e) => { const q = e.getBoundingClientRect(); return q.left >= r.left && q.right <= r.right && q.top >= r.top && q.bottom <= r.bottom; }); });
+    assert.ok(await vidiet());
+    // ťuknutie na skupinu priblíži, kým sa Slovensko nerozdelí
+    await s.locator(".znacka.viac").first().click({ position: { x: 22, y: 8 } });
+    await s.waitForTimeout(400);
+    assert.ok(await s.locator(".znacka").count() > 5);
+    assert.equal(await miest(), 12);
+    await foto("slovensko");
+    // stačí to, čo je na obrazovke, a každá dlaždica sa pýta raz
+    assert.ok(dlazdice.length > 0 && dlazdice.length < 90, `dlaždíc ${dlazdice.length}`);
+    assert.equal(new Set(dlazdice).size, dlazdice.length);
+    assert.ok(dlazdice.every((d) => { const [z, x, y] = d.split("/").map(Number); return x >= 0 && y >= 0 && x < 2 ** z && y < 2 ** z; }));
+    // miesto: osoby a navigácia
+    const ukaz = async (n) => { await s.evaluate((n) => { mapaVolby.vybrane = n; mapaVolby.pohlad = null; return ukazPrehlad("mapa"); }, n); await s.locator(".mapa-list h2", { hasText: n }).waitFor(); await s.waitForTimeout(400); };
+    await ukaz("Čadca");
+    await foto("miesto");
+    const cadca = (await volaj("mapa_miest", { okolo: null })).ok.places.find((m) => m.name === "Čadca");
+    assert.equal(await s.locator(".mapa-udalosti p").count(), cadca.events.length);
+    // značka stojí presne na svojej polohe: hrot je v strede mapy
+    const [dx, dy] = await s.evaluate(() => { const r = document.querySelector(".mapa").getBoundingClientRect(), q = document.querySelector('.znacka[aria-pressed="true"] i').getBoundingClientRect(); const l = document.querySelector(".mapa-list").offsetHeight; return [q.left + q.width / 2 - r.left - r.width / 2, q.bottom - r.top - (r.height - l) / 2]; });
+    assert.ok(Math.abs(dx) < 1.5 && Math.abs(dy) < 1.5, `hrot ${dx} ${dy}`);
+    await tuk(s, "Otvoriť v navigácii");
+    await s.waitForTimeout(200);
+    assert.match(await s.evaluate(() => window.__otvorene), /^geo:49\.43\d+,18\.78\d+\?q=49\.43\d+,18\.78\d+$/);
+    // posun prstom: mapa ide s ním a ťuknutie to nie je
+    const kde = () => s.locator('.znacka[aria-pressed="true"]').boundingBox();
+    const pred = await kde();
+    const m = await s.locator(".mapa").boundingBox();
+    await s.mouse.move(m.x + 60, m.y + 120); await s.mouse.down(); await s.mouse.move(m.x + 90, m.y + 140, { steps: 4 }); await s.mouse.up();
+    await s.waitForTimeout(100);
+    const po = await kde();
+    assert.ok(Math.abs(po.x - pred.x - 30) < 1.5 && Math.abs(po.y - pred.y - 20) < 1.5, `posun ${po.x - pred.x} ${po.y - pred.y}`);
+    assert.ok(await s.locator(".mapa-list").isVisible());
+    // meno otvorí kartu a Späť vráti mapu tam, kde bola
+    await s.locator(".mapa-udalosti .meno-odkaz").first().click();
+    await nadpis(s).waitFor();
+    await s.goBack();
+    await s.locator('.znacka[aria-pressed="true"]').waitFor();
+    assert.ok(Math.abs((await kde()).x - po.x) < 1.5);
+    // bez podkladu sa nič nesťahuje a voľba sa zapamätá
+    await s.getByLabel("Podklad z internetu").uncheck();
+    const n = dlazdice.length;
+    await tuk(s, "Ukázať všetky miesta");
+    await s.waitForTimeout(300);
+    assert.equal(dlazdice.length, n);
+    assert.equal(await s.locator(".mapa img").count(), 0);
+    await foto("bez-podkladu");
+    await tuk(s, "Výročia"); await tuk(s, "Mapa");
+    await s.locator(".znacka").first().waitFor();
+    assert.equal(await s.getByLabel("Podklad z internetu").isChecked(), false);
+    // doplnenie polohy: návrh, vlastné súradnice, krok späť
+    await tuk(s, "bez polohy 1");
+    await text(s, "Doplniť polohy");
+    await foto("doplnit");
+    await s.locator("#okno .navrh input").check();
+    await s.locator("#okno").getByRole("button", { name: "Doplniť (1)" }).click();
+    await text(s, /^13 miest/);
+    assert.equal((await volaj("mapa_miest", { okolo: null })).ok.missing.length, 0);
+    await s.locator("#ozvena button").click();
+    await text(s, /^12 miest/);
+    assert.deepEqual(await s.evaluate(() => ["49.4350, 18.7889", "49,435N 18,7889E", "33.9 S, 18.4 W", "abc", "95, 18"].map(citajPolohu)),
+      [{ lat: 49.435, lon: 18.7889 }, { lat: 49.435, lon: 18.7889 }, { lat: -33.9, lon: -18.4 }, null, null]);
+    // z karty: ťuknutie na miesto
+    await tuk(s, "Späť");
+    await s.fill("#hladaj", "vzorkovsky jan");
+    await s.locator("#osoby .osoba").first().click();
+    await s.waitForFunction(() => document.querySelector("#karta h1")?.textContent.includes("Ján"));
+    await s.locator(".text-odkaz", { hasText: "Pittsburgh" }).first().click();
+    await foto("ponuka-miesta");
+    await s.getByRole("button", { name: "Ukázať na mape rodokmeňa" }).click();
+    await s.locator(".mapa-list h2", { hasText: "Pittsburgh" }).waitFor();
+    await tuk(s, "Späť");
+    await nadpis(s).waitFor();
+    assert.deepEqual(chyby, []);
+    await koniec();
+  }
+}
+
+await mapa();
+console.log("mapa v poriadku");
 await rozmery();
 console.log("rozmery v poriadku");
 await deti();

@@ -2,18 +2,21 @@
 //! a v prevzatom jadre Atavia 2 (`jadro/`).
 
 pub mod kniznica;
+pub mod mapa;
 
 use std::sync::Mutex;
 
 use atavia_core::calendar::anniversaries::Anniversary;
 use atavia_core::calendar::{TreeStatistics, Ymd};
 use atavia_core::media::{MediaEdit, MediaItem};
+use atavia_core::places::gazetteer::CoordinateItem;
+use atavia_core::places::map::MapData;
 use atavia_core::safety::BackupInfo;
 use atavia_core::timeline::TimelineData;
 use atavia_core::{EventData, HistoryState, PersonData, Relative, RelativeSource};
 use kniznica::{
-    Chyba, Gedcom, Kniznica, NovaFotka, Otvoreny, Podklad, Potomok, Predok, Rozdiel, Skupina,
-    Strom, Vazba, Zmeneny, nazov_suboru,
+    Chyba, Gedcom, Kniznica, NavrhyPoloh, NovaFotka, Otvoreny, Podklad, Potomok, Predok, Rozdiel,
+    Skupina, Strom, Vazba, Zmeneny, nazov_suboru,
 };
 use tauri::http::{Response, StatusCode};
 use tauri::{Manager, State};
@@ -167,6 +170,40 @@ fn vyrocia(stav: Stav, dnes: Ymd, dni: u32) -> Result<Vec<Anniversary>, Chyba> {
 #[tauri::command(async)]
 fn statistika(stav: Stav, dnes: Ymd) -> Result<TreeStatistics, Chyba> {
     zamkni(&stav).statistika(dnes)
+}
+
+#[tauri::command(async)]
+fn mapa_miest(stav: Stav, okolo: Option<i64>) -> Result<MapData, Chyba> {
+    zamkni(&stav).mapa(okolo)
+}
+
+#[tauri::command(async)]
+fn navrhy_poloh(stav: Stav) -> Result<NavrhyPoloh, Chyba> {
+    zamkni(&stav).navrhy_poloh()
+}
+
+#[tauri::command(async)]
+fn dopln_polohy(stav: Stav, polohy: Vec<CoordinateItem>) -> Result<Zmeneny, Chyba> {
+    zamkni(&stav).dopln_polohy(&polohy)
+}
+
+/// Stránka s licenciou mapy, žiadajú to pravidlá OpenStreetMap.
+#[tauri::command(async)]
+fn zdroj_mapy(app: tauri::AppHandle) -> Result<(), Chyba> {
+    use tauri_plugin_opener::OpenerExt;
+    app.opener()
+        .open_url("https://www.openstreetmap.org/copyright", None::<&str>)
+        .map_err(|e| Chyba::Ina(e.to_string()))
+}
+
+/// Otvorí miesto v mapovej aplikácii, ktorú si vyberie používateľ.
+#[tauri::command(async)]
+fn naviguj(app: tauri::AppHandle, stav: Stav, miesto: String) -> Result<(), Chyba> {
+    use tauri_plugin_opener::OpenerExt;
+    let odkaz = zamkni(&stav).odkaz_na_miesto(&miesto)?;
+    app.opener().open_url(odkaz, None::<&str>).map_err(|_| {
+        Chyba::Ina("V zariadení nie je aplikácia, ktorá by miesto otvorila (napríklad Google Maps, Mapy.com alebo OsmAnd).".into())
+    })
 }
 
 #[tauri::command(async)]
@@ -382,9 +419,12 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
+        .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             let priecinok = app.path().app_data_dir()?.join("rodokmene");
             app.manage(Mutex::new(Kniznica::nova(priecinok)?));
+            let mapa = mapa::Mapa::nova(&app.path().app_cache_dir()?.join("mapa"));
+            app.manage(std::sync::Arc::new(mapa));
             // Snímky z fotoaparátu si Android odkladá do priečinka aplikácie a sám ich nemaže.
             // Uložené fotky sú už v rodokmeni. Inde než na Androide je to priečinok používateľa!
             #[cfg(target_os = "android")]
@@ -399,6 +439,29 @@ pub fn run() {
         })
         .register_uri_scheme_protocol("media", |ctx, ziadost| {
             obrazok(ctx.app_handle(), ziadost.uri().path())
+        })
+        .register_asynchronous_uri_scheme_protocol("mapa", |ctx, ziadost, odpovedz| {
+            let mapa = ctx
+                .app_handle()
+                .state::<std::sync::Arc<mapa::Mapa>>()
+                .inner()
+                .clone();
+            let cesta = ziadost.uri().path().to_string();
+            // sťahovanie nesmie blokovať okno
+            tauri::async_runtime::spawn_blocking(move || {
+                let data =
+                    mapa::cislo_dlazdice(&cesta).and_then(|(z, x, y)| mapa.dlazdica(z, x, y));
+                odpovedz.respond(
+                    match data {
+                        Some(d) => Response::builder()
+                            .header("Content-Type", "image/png")
+                            .header("Cache-Control", "max-age=86400")
+                            .body(d),
+                        None => Response::builder().status(404).body(Vec::new()),
+                    }
+                    .expect("odpoveď"),
+                );
+            });
         })
         .invoke_handler(tauri::generate_handler![
             stromy,
@@ -438,6 +501,11 @@ pub fn run() {
             vyrocia,
             statistika,
             casova_os,
+            mapa_miest,
+            navrhy_poloh,
+            dopln_polohy,
+            naviguj,
+            zdroj_mapy,
             zmaz_osobu,
             porovnaj,
             nahrad,
