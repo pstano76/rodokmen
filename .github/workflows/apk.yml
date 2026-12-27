@@ -29,6 +29,13 @@ jobs:
         with:
           targets: aarch64-linux-android
       - uses: Swatinem/rust-cache@v2
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('package.json', 'Cargo.lock') }}
+          restore-keys: gradle-
 
       - name: Knižnice na skúšky
         run: |
@@ -69,7 +76,14 @@ jobs:
           find "$G" -name MainActivity.kt -exec sed -i '/enableEdgeToEdge/d' {} +
 
       - name: Zostavenie APK
-        run: npx tauri android build --apk --target aarch64 --ci
+        run: |
+          # servery s nástrojmi pre Android občas dočasne odmietnu sťahovanie (chyba 429)
+          for pokus in 1 2 3; do
+            npx tauri android build --apk --target aarch64 --ci && exit 0
+            echo "::warning::Pokus $pokus o zostavenie zlyhal."
+            sleep $((pokus * 90))
+          done
+          exit 1
 
       - name: Podpis APK
         env:
