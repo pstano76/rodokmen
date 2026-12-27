@@ -1,7 +1,7 @@
 # ZASADY_VYVOJA.md
 
 Projekt: rodinný rodokmeň pre Android na základe programu Atavia 2
-Verzia dokumentu: 0.18 (27.12.2026)
+Verzia dokumentu: 0.19 (28.12.2026)
 Stav: 0.7.0 so vzhľadom potvrdená. 0.11.0 so skúšobnou rodinou a úpravami rozmiestnenia potvrdená. 0.12.0 s mapou a navigáciou potvrdená s jednou chybou (značky pri približovaní skákali). 0.13.0 s opravou, historickými udalosťami a hrobom čaká na skúšku. Synchronizácia ostáva v pláne
 
 ## 1. Rozhodnutia
@@ -47,6 +47,8 @@ Stav: 0.7.0 so vzhľadom potvrdená. 0.11.0 so skúšobnou rodinou a úpravami r
 | R37 | 27.12.2026 | Osobe, ktorá nežije, sa dá zapísať hrob s polohou: zo zariadenia, z fotky (EXIF) alebo ručne | Želanie vlastníka projektu |
 | R38 | 27.12.2026 | Posuvník rokov a čiary sťahovania na mape zatiaľ nie | Určil vlastník projektu |
 | R39 | 27.12.2026 | Pramene a zlúčenie zdvojených osôb idú pred synchronizáciou | Schválil vlastník projektu |
+| R40 | 28.12.2026 | Biblický rodokmeň bude samostatný súbor podľa katolíckej Biblie. Kde sa iné vydanie líši, platí katolícke | Určil vlastník projektu |
+| R41 | 28.12.2026 | Roky v biblickom rodokmeni sa rátajú od Adama | Určil vlastník projektu. Jadro pozná len roky 1 až 9999, roky pred Kristom nie |
 
 ## 2. Návrhy, ktoré ešte čakajú na schválenie
 
@@ -149,6 +151,8 @@ Stav: 0.7.0 so vzhľadom potvrdená. 0.11.0 so skúšobnou rodinou a úpravami r
 | E8 | Mapa miest z rodokmeňa, otvorenie miesta v navigácii (0.12.0) | Ťuknutie na miesto otvorí navigáciu na správnom mieste. Potvrdené vlastníkom projektu 27.12.2026 |
 | E8b | Historické udalosti na osi, hrob s polohou, oprava mapy (0.13.0) | Počas 1. svetovej vojny žilo zo Skúšobnej rodiny 8 osôb. Skúšobná fotka dá polohu 49.43500, 18.78890. Čaká na skúšku |
 | E9 | Pramene a zlúčenie zdvojených osôb | Posledné rozdiely v úpravách oproti počítaču |
+| E10 | Biblický rodokmeň, 1. časť: priama línia Adam až Ježiš s manželkami a súrodencami (časť 10) | Každá osoba má odkaz na verš, Noe má rok 1056 a potopa 1656 od Adama |
+| E11 | Biblický rodokmeň, 2. časť: ostatné osoby vrátane kníh navyše. Pápeži ako samostatný súbor | Až po schválení E10 |
 | Plán | Synchronizácia cez Disk Google (časť 9) | Zmeny z telefónu a tabletu sú po dvoch synchronizáciách v oboch |
 
 ## 6. Kontrolné čísla
@@ -291,8 +295,23 @@ Rozdelenie na časti (R18): fotky tvoria väčšinu súboru a menia sa zriedka. 
 
 Program pre Windows sa synchronizácie nezúčastní (R17). Z počítača a doň ide súbor ako doteraz: Uložiť súbor a Nahradiť novším súborom.
 
-## 10. História dokumentu
+## 10. Plán: biblický rodokmeň
 
+Podklad: databáza Theographic (github.com/robertrouse/theographic-bible-metadata, CC BY-SA 4.0), stiahnutá a spočítaná 28.12.2026: 3 068 osôb, 1 600 má zapísaného rodiča, 66 kníh. Vychádza z Biblie kráľa Jakuba, preto sa berie len ako náčrt.
+
+Čo sa musí zmeniť podľa katolíckej Biblie:
+
+1. Doplniť osoby z kníh, ktoré v podklade nie sú: Tobiáš, Judita, 1. a 2. Makabejcov, Múdrosť, Sirachovec, Baruch, dodatky k Ester a Danielovi. V podklade nie je Tobiáš, Judita, Holofernes, Zuzana z knihy Daniel ani žiadny Makabejec (overené v databáze).
+2. Lukášov rodokmeň (Lk 3,33): Nova Vulgata má medzi Aminadabom a Esromom dve mená, Admin a Arni. Biblia kráľa Jakuba má len Aram.
+3. Jozef má podľa Matúša otca Jakuba a podľa Lukáša Héliho. V podklade je len Jakub, doplniť oboch.
+4. Číslovanie veršov: rodokmeň Léviho je v katolíckych vydaniach 1 Krn 5,27–41, v Biblii kráľa Jakuba 1 Krn 6,1–15. Odkazy prečíslovať.
+5. Mená podľa slovenského katolíckeho prekladu. Text veršov sa neopisuje, len odkaz.
+
+Roky: čísla v Gn 5 sú v oboch Bibliách rovnaké. Priamo z textu ide Noe 1056 a potopa 1656. Od Abraháma ďalej sa výklady rozchádzajú, tieto roky sa zapíšu ako „okolo“ a s menom použitej chronológie.
+
+## 11. História dokumentu
+
+- 0.19 (28.12.2026): rozhodnutia R40 a R41, etapy E10 a E11, plán biblického rodokmeňa v časti 10.
 - 0.18 (27.12.2026): rozhodnutia R36 až R39, pravidlá 44 až 48, zdroje historických udalostí, verzia 0.13.0.
 - 0.17 (27.12.2026): rozhodnutia R32 až R35, pravidlo 36 zmenené, 39 až 43 nové, verzia 0.12.0.
 - 0.16 (27.12.2026): rozhodnutia R29 až R31, pravidlá 35 až 38, zistenia o mape v Atavii pre Windows, verzia 0.11.0.
