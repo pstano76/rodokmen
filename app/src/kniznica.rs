@@ -108,6 +108,23 @@ pub struct Predok {
     pub dalsi: bool,
 }
 
+/// Osoba v strome potomkov aj s partnermi a deťmi pod ňou.
+#[derive(Debug, Serialize)]
+pub struct Potomok {
+    pub osoba: PersonRef,
+    /// Vzťah k osobe nad ním, ak nie je vlastným dieťaťom (`adopted`, `step`, `foster`).
+    pub vztah: Option<String>,
+    pub zvazky: Vec<Zvazok>,
+    /// Pod osobou sú ďalší potomkovia, ktorí sa už nezobrazujú.
+    pub dalsi: bool,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Zvazok {
+    pub partner: Option<PersonRef>,
+    pub deti: Vec<Potomok>,
+}
+
 /// Čím sa novší súbor líši od rodokmeňa, ktorý má nahradiť.
 #[derive(Debug, Serialize, PartialEq)]
 pub struct Rozdiel {
@@ -133,6 +150,8 @@ pub struct Kniznica {
 /// Koľko záloh ostáva: posledných a k tomu po jednej z každého dňa.
 const ZALOH_POSLEDNYCH: usize = 10;
 const ZALOH_DENNYCH: usize = 30;
+/// Väčší strom potomkov by telefón kreslil dlho a nikto by v ňom nič nenašiel.
+const NAJVIAC_POTOMKOV: usize = 1500;
 /// Stavy odložené pred nahradením; jadro ich samo nemaže.
 const ZALOH_NAHRADENI: usize = 5;
 const PRED_NAHRADENIM: &str = "pred nahradením";
@@ -376,6 +395,49 @@ impl Kniznica {
             predok.matka = nad(matka, &r.mother_relation)?;
         }
         Ok(predok)
+    }
+
+    /// Strom potomkov: osoba a najviac `generacii` generácií pod ňou.
+    /// Posledná generácia je bez partnerov, aby bol strom užší.
+    pub fn potomkovia(&self, id: i64, generacii: u8) -> Result<Potomok, Chyba> {
+        self.potomok(id, generacii, &mut 0)
+    }
+
+    fn potomok(&self, id: i64, generacii: u8, pocet: &mut usize) -> Result<Potomok, Chyba> {
+        *pocet += 1;
+        if *pocet > NAJVIAC_POTOMKOV {
+            return Err(Chyba::Ina(format!(
+                "Potomkov je viac než {NAJVIAC_POTOMKOV}. Zníž počet generácií."
+            )));
+        }
+        let k = self.karta(id)?;
+        let mut potomok = Potomok {
+            osoba: k.person,
+            vztah: None,
+            zvazky: Vec::new(),
+            dalsi: generacii == 0 && k.unions.iter().any(|z| !z.children.is_empty()),
+        };
+        if generacii > 0 {
+            for z in k.unions {
+                let mut deti = Vec::new();
+                for d in &z.children {
+                    let mut p = self.potomok(d.id, generacii - 1, pocet)?;
+                    p.vztah = z
+                        .child_relations
+                        .get(&d.id)
+                        .filter(|v| *v != "birth")
+                        .cloned();
+                    deti.push(p);
+                }
+                if z.partner.is_some() || !deti.is_empty() {
+                    potomok.zvazky.push(Zvazok {
+                        partner: z.partner,
+                        deti,
+                    });
+                }
+            }
+        }
+        Ok(potomok)
     }
 
     /// Obrázok otvoreného rodokmeňa: typ súboru a obsah.

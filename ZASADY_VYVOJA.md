@@ -1,8 +1,8 @@
 # ZASADY_VYVOJA.md
 
 Projekt: rodinný rodokmeň pre Android na základe programu Atavia 2
-Verzia dokumentu: 0.9 (27.12.2026)
-Stav: 0.4.0 s fotkami overená. 0.5.0 so stromom predkov čaká na skúšku
+Verzia dokumentu: 0.10 (27.12.2026)
+Stav: 0.5.0 so stromom predkov overená. 0.6.0 s potomkami čaká na skúšku
 
 ## 1. Rozhodnutia
 
@@ -49,6 +49,8 @@ Stav: 0.4.0 s fotkami overená. 0.5.0 so stromom predkov čaká na skúšku
 15. Snímok z tlačidla Odfotiť nejde do galérie. Android ho odloží v priečinku aplikácie a tá ho pri ďalšom spustení zmaže. Kto chce plný originál, odfotí bežným fotoaparátom a pridá z galérie.
 16. Portrét je samostatný výrez v pomere 3 : 4. Zmazanie fotky ho nezruší.
 17. Strom predkov kreslí vlastnú rodinu osoby, a ak nie je zapísaná, prvú inú (adoptívnu, nevlastnú, pestúnsku). Taký rodič je označený. Predok, ktorý je v rode viackrát, je v strome viackrát.
+18. Strom potomkov kreslí osobu s partnermi v spoločnom ráme a čiara k deťom vedie spod druhého rodiča. Posledná generácia je bez partnerov. Najviac 1 500 osôb, pri väčšom počte sa ukáže menej generácií.
+19. Po každej zmene rozloženia stromu spustiť `skusky/rozlozenie.mjs` na oboch vzorkách: nič sa nesmie prekrývať ani krížiť.
 
 ### Podpis
 
@@ -74,7 +76,7 @@ Stav: 0.4.0 s fotkami overená. 0.5.0 so stromom predkov čaká na skúšku
 | E1 | Prvé APK: otvorí súbor, zoznam a hľadanie osôb, karta osoby | Karel IV: 305 osôb, Antika: 203 osôb priamo na telefóne. Splnené 27.12.2026 |
 | E2 | Zápis: úprava osoby, pridanie rodiča, partnera, dieťaťa, Späť, súbor pre počítač | Zmena z mobilu je viditeľná v počítači a naopak. Splnené 27.12.2026 |
 | E3 | Fotky a fotenie dokumentov | Splnené 27.12.2026 |
-| E4 | Strom na dotyk | Prechod medzi príbuznými ťuknutím. Predkovia vydaní, chýba skúška. Potomkovia ešte nie |
+| E4 | Strom na dotyk | Prechod medzi príbuznými ťuknutím. Predkovia splnení 27.12.2026, potomkovia vydaní a čakajú na skúšku |
 
 ## 6. Kontrolné čísla
 
@@ -126,14 +128,19 @@ Overené 27.12.2026 (vlastník projektu): verzia 0.4.0 vrátane galérie, fotoap
 
 Aplikácia 0.5.0, overené 27.12.2026: 10 skúšok na vymyslenej rodine a ovládanie stromu v Chrome. Karel IV má v 3 generáciách 7 osôb a v 5 generáciách 18 osôb, zhodne s pôvodným súborom.
 
+Overené 27.12.2026 (vlastník projektu): verzia 0.5.0 na telefóne aj tablete, vlastný rodokmeň s 235 osobami a približne 40 MB.
+
+Aplikácia 0.6.0, overené 27.12.2026: 11 skúšok na vymyslenej rodine, 4 064 stromov z oboch vzoriek bez prekrytia a bez krížení čiar. Karel IV má 11 detí a v 3 generáciách je ich s ním 14, zhodne s pôvodným súborom.
+
 Neoverené:
-- strom na skutočnom zariadení,
+- strom potomkov na skutočnom zariadení,
 - skutočná rodinná databáza a uložené zobrazenia stromov,
 - tablety a telefóny s 32-bitovým systémom, prvé APK je len pre 64-bitové,
 - rýchlosť na telefóne.
 
 ## 8. História dokumentu
 
+- 0.10 (27.12.2026): pravidlá 18 a 19, verzia 0.6.0.
 - 0.9 (27.12.2026): rozhodnutie R13, pravidlo 17, verzia 0.5.0.
 - 0.8 (27.12.2026): rozhodnutia R11 a R12, pravidlá 14 až 16, verzia 0.4.0.
 - 0.7 (27.12.2026): rozhodnutie R10, pravidlá 12 a 13, verzia 0.3.0.

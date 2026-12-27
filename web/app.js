@@ -579,7 +579,7 @@ addEventListener("popstate", (e) => {
   }
   if (s?.stav === "formular" || s?.stav === "fotka") history.back(); // už zavretý formulár alebo fotka
   else if (s?.stav === "strom") {
-    if (osoby.some((o) => o.id === s.id)) ukazStrom(s.id);
+    if (osoby.some((o) => o.id === s.id)) ukazStrom(s.id, s.smer);
     else history.back();
   } else if (s?.stav === "osoba") {
     if (osoby.some((o) => o.id === s.id)) ukazOsobu(s.id);

@@ -8,7 +8,7 @@ use std::sync::Mutex;
 use atavia_core::media::{MediaEdit, MediaItem};
 use atavia_core::safety::BackupInfo;
 use atavia_core::{EventData, HistoryState, PersonData, Relative, RelativeSource};
-use kniznica::{Chyba, Kniznica, NovaFotka, Otvoreny, Predok, Rozdiel, Strom, Zmeneny};
+use kniznica::{Chyba, Kniznica, NovaFotka, Otvoreny, Potomok, Predok, Rozdiel, Strom, Zmeneny};
 use tauri::http::{Response, StatusCode};
 use tauri::{Manager, State};
 use tauri_plugin_dialog::DialogExt;
@@ -66,6 +66,11 @@ fn karta(stav: Stav, id: i64) -> Result<atavia_core::PersonCard, Chyba> {
 #[tauri::command(async)]
 fn predkovia(stav: Stav, id: i64, generacii: u8) -> Result<Predok, Chyba> {
     zamkni(&stav).predkovia(id, generacii.min(6))
+}
+
+#[tauri::command(async)]
+fn potomkovia(stav: Stav, id: i64, generacii: u8) -> Result<Potomok, Chyba> {
+    zamkni(&stav).potomkovia(id, generacii.min(6))
 }
 
 #[tauri::command]
@@ -263,6 +268,7 @@ pub fn run() {
             otvor,
             karta,
             predkovia,
+            potomkovia,
             odstran,
             miesta,
             skontroluj_datum,

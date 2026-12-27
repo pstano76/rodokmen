@@ -406,6 +406,42 @@ async function strom() {
   await s.goBack();
   await s.locator("#strom").waitFor({ state: "hidden" });
   assert.equal(await nadpis(s).textContent(), "Karel IV. Lucemburský");
+  // potomkovia: prepnutie nepridá krok do histórie
+  await tuk(s, "Strom");
+  await s.getByLabel("Potomkovia").check();
+  await text(s, "3 generácie");
+  const deti = (o) => o.zvazky.flatMap((z) => z.deti);
+  const spolu = (o) => 1 + deti(o).reduce((n, d) => n + spolu(d), 0);
+  const partnerov = (o) => o.zvazky.filter((z) => z.partner).length + deti(o).reduce((n, d) => n + partnerov(d), 0);
+  const pot = (await volaj("potomkovia", { id: 161, generacii: 2 })).ok;
+  await s.waitForFunction((n) => document.querySelectorAll(".predok").length === n, spolu(pot) + partnerov(pot));
+  console.log("  potomkov Karla s ním v 3 generáciách:", spolu(pot), "detí:", deti(pot).length, "partnerov:", partnerov(pot));
+  const ja2 = await s.locator(".predok[data-hlavny]").boundingBox();
+  assert.ok(ja2.x > 0 && ja2.x + ja2.width < 412 && ja2.y < 400, "osoba je hore a vidieť ju");
+  // nič sa neprekrýva
+  assert.equal(await s.evaluate(() => {
+    const r = [...document.querySelectorAll(".predok")].map((e) => e.getBoundingClientRect());
+    return r.reduce((n, a, i) => n + r.slice(i + 1).filter((b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1).length, 0);
+  }), 0);
+  await s.waitForTimeout(400);
+  await foto("potomkovia");
+  await tuk(s, "Menej generácií");
+  await s.waitForFunction((n) => document.querySelectorAll(".predok").length === n, 1 + 4 + deti(pot).length);
+  await s.mouse.move(206, 500);
+  for (let i = 0; i < 14; i++) await s.mouse.wheel(0, 200);
+  assert.equal(await vlavo(), 0, "oddialení potomkovia sú celí");
+  await foto("potomkovia-oddialeni");
+  await tuk(s, "Viac generácií");
+  await s.locator(".predok.partner", { hasText: "Blanka" }).first().click();
+  await s.waitForFunction(() => document.querySelector(".predok[data-hlavny] b")?.textContent.startsWith("Blanka"));
+  await foto("blanka");
+  await s.goBack();
+  await s.waitForFunction(() => document.querySelector(".predok[data-hlavny] b")?.textContent.startsWith("Karel IV."));
+  assert.ok(await s.getByLabel("Potomkovia").isChecked());
+  await s.getByLabel("Predkovia").check();
+  await s.waitForFunction(() => !document.querySelector(".predok.partner"));
+  await s.goBack();
+  await s.locator("#strom").waitFor({ state: "hidden" });
   // osoba bez rodičov
   await s.goBack();
   await s.fill("#hladaj", "babenberska ida");
@@ -424,6 +460,10 @@ async function strom() {
   await t.s.waitForTimeout(400);
   await t.s.screenshot({ path: join(snimky, "strom-tablet.png") });
   assert.equal(await t.s.evaluate(() => [...document.querySelectorAll(".predok")].filter((e) => e.getBoundingClientRect().top < 56).length), 0, "štyri generácie sú na tablete celé");
+  await t.s.getByLabel("Potomkovia").check();
+  await t.s.locator(".predok.partner").first().waitFor();
+  await t.s.waitForTimeout(400);
+  await t.s.screenshot({ path: join(snimky, "strom-tablet-potomkovia.png") });
   assert.deepEqual(t.chyby, []);
   await t.koniec();
 }

@@ -318,3 +318,31 @@ fn strom_predkov() {
     assert!(k.predkovia(999, 2).is_err());
     std::fs::remove_dir_all(p).unwrap();
 }
+
+#[test]
+fn strom_potomkov() {
+    let p = priecinok("potomkovia");
+    let mut k = Kniznica::nova(p.clone()).unwrap();
+    k.odloz(&rodz(None)).unwrap();
+    let o = k.preved(None).unwrap();
+    let id = |m: &str| o.osoby.iter().find(|x| x.given == m).unwrap().id;
+    let (jan, peter) = (id("Ján"), id("Peter"));
+    k.pridaj_pribuzneho(peter, Relative::Partner, &nova("Eva", Sex::Female), false).unwrap();
+    let rodina = k.karta(peter).unwrap().unions[0].family_id;
+    k.pridaj_pribuzneho(peter, Relative::Child { family: Some(rodina) }, &nova("Milan", Sex::Male), false).unwrap();
+    // dieťa bez známeho druhého rodiča
+    k.pridaj_pribuzneho(jan, Relative::Child { family: None }, &nova("Mimo", Sex::Male), false).unwrap();
+
+    let s = k.potomkovia(jan, 1).unwrap();
+    let deti = |z: &rodokmen_lib::kniznica::Zvazok| z.deti.iter().map(|d| d.osoba.given.clone()).collect::<Vec<_>>();
+    let s_mariou = s.zvazky.iter().find(|z| z.partner.is_some()).unwrap();
+    assert_eq!((s_mariou.partner.as_ref().unwrap().given.as_str(), deti(s_mariou)), ("Mária", vec!["Peter".to_string()]));
+    assert_eq!(deti(s.zvazky.iter().find(|z| z.partner.is_none()).unwrap()), ["Mimo"]);
+    let p1 = &s_mariou.deti[0];
+    assert!(p1.dalsi && p1.zvazky.is_empty(), "nižšie sú ďalší, ale nekreslia sa");
+    let s = k.potomkovia(jan, 2).unwrap();
+    let p2 = &s.zvazky.iter().find(|z| z.partner.is_some()).unwrap().deti[0];
+    assert!(!p2.dalsi);
+    assert_eq!((p2.zvazky[0].partner.as_ref().unwrap().given.as_str(), deti(&p2.zvazky[0])), ("Eva", vec!["Milan".to_string()]));
+    std::fs::remove_dir_all(p).unwrap();
+}

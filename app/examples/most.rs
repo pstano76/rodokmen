@@ -36,6 +36,7 @@ fn main() {
             "otvor" => von(k.otvor(cislo("id") as u32, heslo)),
             "karta" => von(k.karta(cislo("id"))),
             "predkovia" => von(k.predkovia(cislo("id"), cislo("generacii") as u8)),
+            "potomkovia" => von(k.potomkovia(cislo("id"), cislo("generacii") as u8)),
             "odstran" => von(k.odstran(cislo("id") as u32)),
             "miesta" => von(k.miesta()),
             "skontroluj_datum" => json!({ "ok": atavia_core::check_date(u["text"].as_str().unwrap()) }),

@@ -125,7 +125,7 @@ const plochaFotky = (plocha, img, volby) => plocha2D(plocha, img, img.naturalWid
  * Posúvateľný obsah `prvok` s rozmermi `sirka` × `vyska`.
  * `ramik`: obsah musí vždy vyplniť rámik (výrez), inak sa vmestí do plochy.
  * `tuknute(x, y)`: ťuknutie; dvojťuknutie potom nepribližuje.
- * `zaciatok`: `{ x, y, mierka }`, bod obsahu, ktorý má byť na začiatku dole uprostred, a najmenšia čitateľná mierka.
+ * `zaciatok`: `{ x, y, mierka }`, bod obsahu, ktorý má byť na začiatku dole uprostred (`hore`: horný okraj obsahu hore), a najmenšia čitateľná mierka.
  */
 function plocha2D(plocha, prvok, sirka, vyska, { ramik = null, potiahnute = null, tuknute = null, zaciatok: vychodzi = null } = {}) {
   const prsty = new Map();
@@ -149,7 +149,7 @@ function plocha2D(plocha, prvok, sirka, vyska, { ramik = null, potiahnute = null
       zaklad = Math.min(zaklad, vychodzi.najviac);
       s = Math.max(zaklad, vychodzi.mierka);
       x = o.x + o.w / 2 - vychodzi.x * s;
-      y = o.y + o.h - vychodzi.y * s;
+      y = vychodzi.hore ? o.y : o.y + o.h - vychodzi.y * s;
     }
     kresli();
   };

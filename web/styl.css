@@ -160,6 +160,10 @@ form > .prepinac { margin-bottom: 16px; }
 .spodok > span:not(:first-child) { min-width: 82px; text-align: center; }
 .predkovia { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 .predkovia svg { position: absolute; inset: 0; fill: none; stroke: var(--tlmeny); stroke-width: 1.5; }
+.predkovia .ram { fill: var(--list); fill-opacity: .55; stroke: var(--tlmeny); stroke-dasharray: 4 3; }
+.predok.partner { background: var(--papier); }
+.strom-obrazovka .prepinac { flex: 1; max-width: 420px; margin: 0; }
+.strom-obrazovka .prepinac legend { display: none; }
 .predok { position: absolute; display: flex; flex-direction: column; align-items: center; padding: 7px 2px 4px; overflow: hidden; border: 1px solid var(--ciara); border-top: 4px solid var(--iny); border-radius: 12px; background: var(--list); text-align: center; line-height: 1.2; }
 .predok.muz { border-top-color: var(--muz); }
 .predok.zena { border-top-color: var(--zena); }
