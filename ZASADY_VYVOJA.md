@@ -1,8 +1,8 @@
 # ZASADY_VYVOJA.md
 
 Projekt: rodinný rodokmeň pre Android na základe programu Atavia 2
-Verzia dokumentu: 0.12 (27.12.2026)
-Stav: 0.7.0 so vzhľadom potvrdená. 0.8.0 s úplnými úpravami, filtrami a nastaveniami čaká na skúšku. Synchronizácia ostáva v pláne
+Verzia dokumentu: 0.13 (27.12.2026)
+Stav: 0.7.0 so vzhľadom potvrdená. 0.8.1 s úplnými úpravami, filtrami, nastaveniami a prerobenou kartou čaká na skúšku. Synchronizácia ostáva v pláne
 
 ## 1. Rozhodnutia
 
@@ -28,6 +28,9 @@ Stav: 0.7.0 so vzhľadom potvrdená. 0.8.0 s úplnými úpravami, filtrami a nas
 | R18 | 27.12.2026 | Synchronizácia zatiaľ ostáva v pláne. Spoločný súbor sa smie rozdeliť na menšie časti | Určil vlastník projektu |
 | R19 | 27.12.2026 | Doplniť nastavenia, o programe, úvodnú osobu, ikony, filtre, oddeliť rodičov od súrodencov (verzia 0.8.0) | Želanie vlastníka projektu |
 | R20 | 27.12.2026 | Potom výročia, časová os, mapa, štatistiky, export | Želanie vlastníka projektu |
+| R21 | 27.12.2026 | Zamknúť a odomknúť všetky osoby naraz. Úkony s osobou v jednej ikone, len pri odomknutej osobe. Zámok ako ikona. Na výšku výsuvný zoznam (verzia 0.8.1) | Želanie vlastníka projektu |
+| R22 | 27.12.2026 | Export do GEDCOM a PDF | Schválil vlastník projektu |
+| R23 | 27.12.2026 | Mapa vychádza z miest v rodokmeni a miesto sa dá otvoriť v navigácii zariadenia | Určil vlastník projektu |
 
 ## 2. Návrhy, ktoré ešte čakajú na schválenie
 
@@ -64,6 +67,10 @@ Stav: 0.7.0 so vzhľadom potvrdená. 0.8.0 s úplnými úpravami, filtrami a nas
 23. Úvodná osoba je uložená v rodokmeni na rovnakom mieste, z akého ju číta Atavia. Vzhľad, písmo a spôsob otvárania sú nastavenia zariadenia a do rodokmeňa nepatria.
 24. Filter platí, kým ho človek nezruší alebo neotvorí iný rodokmeň. Vždy je vidieť, čo je zapnuté.
 25. Meno svedka alebo krstného rodiča, ktoré človek prepíše, stráca odkaz na osobu v rodokmeni.
+26. Hromadné zamknutie a odomknutie sa vracia jedným krokom späť, na presne ten stav, aký bol predtým. V jadre sú to štyri kroky cez dočasnú skupinu, aplikácia ich vracia spolu.
+27. Odobratý portrét, ktorý je samostatným výrezom, jadro zo súboru vymaže. Fotka na karte ostane. Vráti ho krok späť, po zatvorení rodokmeňa už len záloha.
+28. Ťuknutie mimo okna znamená „nič nerob“. Okno s rozpísaným textom sa tak nezatvorí.
+29. Výsuvný zoznam nie je zastávka pre gesto Späť, prechodom na inú obrazovku z histórie zmizne.
 
 ### Vzhľad (od 0.7.0)
 
@@ -100,10 +107,10 @@ Stav: 0.7.0 so vzhľadom potvrdená. 0.8.0 s úplnými úpravami, filtrami a nas
 | E2 | Zápis: úprava osoby, pridanie rodiča, partnera, dieťaťa, Späť, súbor pre počítač | Zmena z mobilu je viditeľná v počítači a naopak. Splnené 27.12.2026 |
 | E3 | Fotky a fotenie dokumentov | Splnené 27.12.2026 |
 | E4 | Strom na dotyk | Prechod medzi príbuznými ťuknutím. Splnené 27.12.2026 |
-| E5 | Úplné úpravy, väzby, filtre, nastavenia (0.8.0) | Všetko okrem prameňov sa dá zapísať v mobile. Čaká na skúšku |
+| E5 | Úplné úpravy, väzby, filtre, nastavenia (0.8.0), zámky a karta (0.8.1) | Všetko okrem prameňov sa dá zapísať v mobile. Čaká na skúšku |
 | E6 | Výročia, časová os, štatistiky | Počty súhlasia s Ataviou na počítači |
-| E7 | Export | GEDCOM z aplikácie otvorí iný program s rovnakým počtom osôb |
-| E8 | Mapa miest | Rozhodnutie o podklade: bez internetu alebo s ním |
+| E7 | Export do GEDCOM a PDF | GEDCOM z aplikácie otvorí iný program s rovnakým počtom osôb |
+| E8 | Mapa miest z rodokmeňa, otvorenie miesta v navigácii | Ťuknutie na miesto otvorí navigáciu na správnom mieste |
 | E9 | Pramene a zlúčenie zdvojených osôb | Posledné rozdiely v úpravách oproti počítaču |
 | Plán | Synchronizácia cez Disk Google (časť 9) | Zmeny z telefónu a tabletu sú po dvoch synchronizáciách v oboch |
 
@@ -169,8 +176,10 @@ Overené 27.12.2026 (vlastník projektu): vzhľad verzie 0.7.0.
 
 Aplikácia 0.8.0, overené 27.12.2026: 12 skúšok na vymyslenej rodine. Všetkých 305 osôb vzorky Karel IV uložených formulárom bez zmeny, rozdielov 0. Filtre na vzorke Karel IV: ženy 131, bez oboch rodičov 104, bez fotky 263, miesto Praha 44, zhodne s počtami z kariet. Celé ovládanie v Chrome v svetlom aj tmavom režime.
 
+Aplikácia 0.8.1, overené 27.12.2026: 14 skúšok na vymyslenej rodine vrátane hromadného zámku a odobratia portrétu. Karta, skoky na časti a výsuvný zoznam v Chrome v rozmeroch 360 × 780 a 800 × 1280, svetlý aj tmavý vzhľad.
+
 Neoverené:
-- verzia 0.8.0 na skutočnom zariadení, najmä väčšie písmo a vzhľad opačný než má zariadenie,
+- verzie 0.8.0 a 0.8.1 na skutočnom zariadení, najmä väčšie písmo a vzhľad opačný než má zariadenie,
 - prevod stromov uložených v pôvodnom programe,
 - tablety a telefóny s 32-bitovým systémom, prvé APK je len pre 64-bitové,
 - rýchlosť pri rodokmeni s tisíckami osôb.
@@ -202,6 +211,7 @@ Program pre Windows sa synchronizácie nezúčastní (R17). Z počítača a doň
 
 ## 10. História dokumentu
 
+- 0.13 (27.12.2026): rozhodnutia R21 až R23, pravidlá 26 až 29, verzia 0.8.1.
 - 0.12 (27.12.2026): rozhodnutia R16 až R20, pravidlá 20 až 25, nové poradie etáp, synchronizácia len pre telefón a tablet a rozdelenie na časti, verzia 0.8.0.
 - 0.11 (27.12.2026): rozhodnutia R14 a R15, vzhľad 0.7.0, pokus so spájaním, plán synchronizácie. Opravené tvrdenie, že zmeny z dvoch zariadení sa spojiť nedajú.
 - 0.10 (27.12.2026): pravidlá 18 a 19, verzia 0.6.0.

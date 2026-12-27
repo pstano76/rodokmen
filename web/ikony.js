@@ -7,6 +7,7 @@ const IKONY = {
   nastavenia: "M4 7h9M19 7h1M4 17h1M11 17h9M13 4h6v6h-6zM5 14h6v6H5z",
   filter: "M3 5h18M7 12h10M10 19h4",
   strom: "M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4",
+  panel: "M3 5h18v14H3zM10 5v14M6 9h1M6 13h1",
   uprav: "M4 20l1-5L16 4l4 4L9 19zM13 7l4 4",
   pridaj: "M12 4v16M4 12h16",
   uber: "M4 12h16",

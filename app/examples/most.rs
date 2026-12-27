@@ -74,6 +74,8 @@ fn main() {
                 cislo("rodic"),
                 u["vztah"].as_str().unwrap(),
             )),
+            "zamknutych" => von(k.zamknutych()),
+            "zamkni_vsetky" => von(k.zamkni_vsetky(z(&u["zamknut"]))),
             "odpoj" => von(k.odpoj(z(&u["vazba"]))),
             "nova_skupina" => von(k.nova_skupina(u["nazov"].as_str().unwrap())),
             "premenuj_strom" => von(k.premenuj_strom(u["nazov"].as_str().unwrap())),

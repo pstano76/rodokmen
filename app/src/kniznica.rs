@@ -10,6 +10,7 @@ use atavia_core::legacy::LegacyError;
 use atavia_core::media::{MediaEdit, MediaItem, NewMedia, PortraitChange};
 use atavia_core::model::ChildRelation;
 use atavia_core::safety::{BackupInfo, Backups};
+use atavia_core::search::groups::GroupFill;
 use atavia_core::{
     EventData, HistoryState, ImportError, PersonCard, PersonData, PersonRef, PersonSummary,
     Relative, RelativeSource, Store, StoreError, UnionKind,
@@ -77,6 +78,14 @@ pub struct Otvoreny {
     /// Úvodná osoba, ak je nastavená.
     pub uvodna: Option<i64>,
     pub upozornenia: Vec<String>,
+}
+
+/// Názvy dočasnej skupiny pri hromadnom zamknutí a odomknutí. Podľa nich sa krok spozná v histórii.
+const HROMADNE: [&str; 2] = ["Zamknutie všetkých osôb", "Odomknutie všetkých osôb"];
+const KROKOV_HROMADNE: i64 = 4;
+
+fn hromadny(popis: &str) -> Option<&'static str> {
+    HROMADNE.into_iter().find(|n| popis.contains(n))
 }
 
 /// Ktorú rodinnú väzbu zrušiť.
@@ -569,7 +578,50 @@ impl Kniznica {
     }
 
     pub fn historia(&self) -> Result<HistoryState, Chyba> {
-        Ok(self.store()?.history_state())
+        let mut h = self.store()?.history_state();
+        for popis in [&mut h.undo, &mut h.redo].into_iter().flatten() {
+            if let Some(nazov) = hromadny(popis) {
+                *popis = nazov.into();
+            }
+        }
+        Ok(h)
+    }
+
+    /// Koľko osôb je zamknutých.
+    pub fn zamknutych(&self) -> Result<usize, Chyba> {
+        let store = self.store()?;
+        let mut n = 0;
+        for o in store.person_summaries()? {
+            n += usize::from(store.is_locked(o.id)?);
+        }
+        Ok(n)
+    }
+
+    /// Zamkne alebo odomkne všetky osoby. Jadro to vie len pre skupinu, preto vznikne
+    /// dočasná skupina so všetkými osobami a hneď zanikne. Späť vráti všetky štyri kroky naraz.
+    pub fn zamkni_vsetky(&mut self, zamknut: bool) -> Result<Zmeneny, Chyba> {
+        let osob = self.store()?.person_summaries()?.len();
+        if self.zamknutych()? == if zamknut { osob } else { 0 } {
+            return Err(Chyba::Ina("Nie je čo zmeniť.".into()));
+        }
+        self.zmen(|s| {
+            let mut krokov = 0;
+            let mut sprav = || {
+                let g = s.create_group(HROMADNE[usize::from(!zamknut)])?;
+                krokov = 1;
+                s.fill_group(g, &GroupFill::Invert)?;
+                krokov = 2;
+                s.set_group_locked(g, zamknut)?;
+                krokov = 3;
+                s.delete_group(g)
+            };
+            let vysledok = sprav();
+            if let Err(e) = vysledok {
+                s.history_go(-krokov)?;
+                return Err(e);
+            }
+            Ok(None)
+        })
     }
 
     /// Každá zmena ide tadiaľto: najprv záloha, potom zápis cez jadro, ktoré si krok
@@ -790,7 +842,16 @@ impl Kniznica {
 
     /// Krok späť, alebo znova.
     pub fn krok(&mut self, spat: bool) -> Result<Zmeneny, Chyba> {
-        self.zmen(|s| if spat { s.undo() } else { s.redo() }.map(|_| None))
+        let h = self.store()?.history_state();
+        let popis = if spat { h.undo } else { h.redo };
+        let krokov = match popis.as_deref().and_then(hromadny) {
+            Some(_) => KROKOV_HROMADNE,
+            None => 1,
+        };
+        self.zmen(|s| {
+            s.history_go(if spat { -krokov } else { krokov })
+                .map(|_| None)
+        })
     }
 
     /// Obsah a názov súboru `.atavia` pre počítač. Heslo rodokmeňa ostáva.

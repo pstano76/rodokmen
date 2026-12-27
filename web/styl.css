@@ -44,7 +44,8 @@ button { cursor: pointer; }
 .platno-uvod h1 { padding: 0 20px 18px; font-size: clamp(44px, 14vw, 64px); font-weight: 700; line-height: 1; letter-spacing: -.02em; }
 .vysivka { height: 102px; background: var(--nit); -webkit-mask: url("vzor.svg") 0 0 / 156px 102px repeat-x; mask: url("vzor.svg") 0 0 / 156px 102px repeat-x; animation: vysivaj 1.1s steps(28) both; }
 @keyframes vysivaj { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
-@media (prefers-reduced-motion: reduce) { .vysivka { animation: none; } }
+@keyframes vysun { from { transform: translateX(-100%); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .vysivka, .rodokmen .zoznam { animation: none !important; } }
 .stromy { display: grid; }
 .strom { display: flex; align-items: center; border-bottom: 1px solid var(--ciara); }
 .strom .otvor { flex: 1; min-width: 0; min-height: 76px; padding: 14px 0; text-align: left; background: none; border: 0; }
@@ -77,11 +78,22 @@ button { cursor: pointer; }
 .portret { width: 42px; height: 52px; flex: none; border-radius: 2px; object-fit: cover; object-position: 50% 20%; }
 
 .karta { padding: 0 calc(16px + var(--vpravo)) calc(104px + var(--dole)) calc(16px + var(--vlavo)); }
-.karta > .lista { position: sticky; top: 0; z-index: 1; padding-top: calc(4px + var(--hore)); background: var(--papier); }
+.karta > .lista, .karta > .hlava { position: sticky; top: 0; z-index: 1; padding-top: calc(4px + var(--hore)); background: var(--papier); }
+.karta > .hlava { margin: 0 -16px; padding-left: 16px; padding-right: 16px; border-bottom: 1px solid var(--ciara); }
+.hlava .ikona { flex: 0 1 48px; min-width: 38px; }
+.hlava .zamknute { background: var(--atrament); color: var(--na-atramente); border-radius: 3px; }
+.casti { position: relative; display: flex; gap: 4px; margin: 0 -16px; padding: 0 12px; overflow-x: auto; scrollbar-width: none; }
+.casti button { flex: none; min-height: 44px; padding: 6px 10px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--tlmeny); font-weight: 700; white-space: nowrap; }
+.casti button[aria-current] { border-color: var(--hlavna); color: var(--text); }
+.hlava-okna { display: flex; align-items: flex-start; gap: 8px; }
+.hlava-okna h2 { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.hlava-okna .ikona { margin: -10px -12px 0 0; }
+.clona { display: none; }
+.oddiel .akcie.zamky { padding: 12px 0 8px; }
 .hlavicka { display: flex; gap: 22px; align-items: center; margin: 14px 0 22px; }
 .hlavicka img { width: 104px; max-height: 140px; border-radius: 0; object-fit: cover; flex: none; outline: 2px dashed var(--hlavna); outline-offset: 5px; }
 .hlavicka > .portret-tlacidlo { margin: 7px 0 7px 7px; }
-.hlavicka h1 { font-size: 34px; line-height: 1.02; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.hlavicka h1 { font-size: clamp(26px, 8vw, 34px); line-height: 1.02; letter-spacing: -.01em; overflow-wrap: anywhere; }
 .hlavicka p { margin-top: 4px; }
 .oddiel { margin: 0 -16px 26px; }
 .oddiel::before { content: ""; display: block; height: 8px; margin: 0 16px; background: var(--hlavna); -webkit-mask: url("steh-x.svg") 0 0 / 8px 8px round; mask: url("steh-x.svg") 0 0 / 8px 8px round; }
@@ -111,7 +123,6 @@ dialog .chyba { color: #b3261e; margin-top: 8px; }
 .lista h1 { min-width: 0; }
 .pozor { display: block; color: var(--varovna) !important; font-weight: 600; }
 .akcie { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 26px; }
-.karta .obsah > .akcie .tlacidlo { flex: 1; }
 .akcie .tlacidlo { padding: 10px 16px; }
 .odkaz { display: block; width: 100%; min-height: 48px; padding: 8px 16px; border: 0; background: none; color: var(--hlavna); font-weight: 600; text-align: left; }
 .nebezpecne { color: #b3261e; margin: 8px -16px 0; }
@@ -200,8 +211,6 @@ form.obsah { padding-top: 10px; }
 .tlacidlo:has(> .kresba) { display: flex; align-items: center; justify-content: center; gap: 12px; }
 .moznosti .tlacidlo:has(> .kresba) { justify-content: flex-start; }
 .moznosti .kresba { color: var(--hlavna); }
-.akcia.tlacidlo { flex-direction: column; gap: 4px; padding: 9px 4px 7px; font-size: 16px; line-height: 1.2; }
-.zamknuta { display: flex; gap: 10px; align-items: center; margin: -14px -16px 20px; color: var(--tlmeny); }
 .uvodna { display: flex; gap: 6px; align-items: center; }
 .uvodna .kresba { width: 18px; height: 18px; }
 #filter[aria-pressed="true"] { background: var(--atrament); color: var(--na-atramente); border-radius: 3px; }
@@ -240,13 +249,16 @@ dialog select { width: 100%; min-height: 48px; padding: 10px 14px; border: 1px s
 /* telefón: naraz jedna obrazovka */
 @media (max-width: 839px) {
   .rodokmen:not(.s-kartou) .karta, .rodokmen.s-kartou .zoznam { display: none; }
+  .rodokmen.s-kartou.s-panelom .zoznam { display: flex; position: fixed; inset: 0 auto 0 0; z-index: 3; width: min(380px, 86%); background: var(--papier); animation: vysun .18s ease-out; }
+  .rodokmen.s-kartou.s-panelom .clona { display: block; position: fixed; inset: 0; z-index: 2; background: rgb(0 0 0 / .45); }
 }
 /* tablet: zoznam a karta vedľa seba */
 @media (min-width: 840px) {
   .rodokmen { display: grid; grid-template-columns: 360px minmax(0, 1fr); }
   .zoznam { border-right: 1px solid var(--ciara); }
   .karta { padding-left: 28px; padding-right: calc(28px + var(--vpravo)); }
-  .karta > .obsah { max-width: 760px; margin: 0 auto; padding-top: calc(16px + var(--hore)); }
-  .rodokmen:not(.s-formularom) .karta > .lista { display: none; }
+  .karta > .obsah { max-width: 760px; margin: 0 auto; padding-top: 16px; }
+  .len-telefon { display: none; }
+  .karta > .hlava { margin: 0 -28px; padding-left: 28px; padding-right: 28px; }
   .vyzva { display: grid; }
 }

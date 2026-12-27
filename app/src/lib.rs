@@ -177,6 +177,16 @@ fn zamkni_osobu(stav: Stav, id: i64, zamknuta: bool) -> Result<Zmeneny, Chyba> {
 }
 
 #[tauri::command(async)]
+fn zamknutych(stav: Stav) -> Result<usize, Chyba> {
+    zamkni(&stav).zamknutych()
+}
+
+#[tauri::command(async)]
+fn zamkni_vsetky(stav: Stav, zamknut: bool) -> Result<Zmeneny, Chyba> {
+    zamkni(&stav).zamkni_vsetky(zamknut)
+}
+
+#[tauri::command(async)]
 fn vztah_dietata(
     stav: Stav,
     dieta: i64,
@@ -359,6 +369,8 @@ pub fn run() {
             vlastne_udaje,
             nova_osoba,
             zamkni_osobu,
+            zamknutych,
+            zamkni_vsetky,
             vztah_dietata,
             odpoj,
             nova_skupina,

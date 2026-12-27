@@ -3056,7 +3056,7 @@ dependencies = [
 
 [[package]]
 name = "rodokmen"
-version = "0.8.0"
+version = "0.8.1"
 dependencies = [
  "atavia-core",
  "base64 0.22.1",

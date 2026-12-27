@@ -617,3 +617,51 @@ fn vazby_skupiny_a_uvodna_osoba() {
     assert_eq!(k.otvor(id, None).unwrap().uvodna, None);
     std::fs::remove_dir_all(p).unwrap();
 }
+
+#[test]
+fn zamkne_vsetky_a_vrati_naraz() {
+    let p = priecinok("zamok");
+    let mut k = Kniznica::nova(p.clone()).unwrap();
+    k.odloz(&rodz(None)).unwrap();
+    let o = k.preved(None).unwrap();
+    let id = o.osoby[0].id;
+    k.zamkni_osobu(id, true).unwrap();
+    assert!(k.zamkni_vsetky(false).is_ok());
+    assert!(k.zamkni_vsetky(false).is_err(), "nie je čo odomknúť");
+    k.krok(true).unwrap();
+    assert_eq!(
+        k.zamknutych().unwrap(),
+        1,
+        "pôvodný stav, nie všetko naopak"
+    );
+
+    let z = k.zamkni_vsetky(true).unwrap();
+    assert_eq!(z.historia.undo.as_deref(), Some("Zamknutie všetkých osôb"));
+    assert_eq!(k.zamknutych().unwrap(), 3);
+    assert!(k.skupiny().unwrap().is_empty(), "dočasná skupina zanikla");
+    assert!(k.zmaz_osobu(id).is_err());
+    let z = k.krok(true).unwrap();
+    assert_eq!(k.zamknutych().unwrap(), 1);
+    assert_eq!(z.historia.redo.as_deref(), Some("Zamknutie všetkých osôb"));
+    assert!(z.historia.undo.is_some() && !z.historia.undo.unwrap().contains("všetkých"));
+    k.krok(false).unwrap();
+    assert_eq!(k.zamknutych().unwrap(), 3);
+    assert!(k.skupiny().unwrap().is_empty());
+    std::fs::remove_dir_all(p).unwrap();
+}
+
+/// Odobratý samostatný portrét zo súboru zmizne, vráti ho krok späť.
+#[test]
+fn odobraty_portret() {
+    let p = priecinok("portret");
+    let mut k = Kniznica::nova(p.clone()).unwrap();
+    k.odloz(&rodz(None)).unwrap();
+    let o = k.preved(None).unwrap();
+    let jan = o.osoby.iter().find(|x| x.given == "Ján").unwrap().id;
+    let portret = k.karta(jan).unwrap().person.portrait.unwrap();
+    k.nastav_portret(jan, None).unwrap();
+    assert!(k.obrazok(o.strom.id, portret).is_none());
+    k.krok(true).unwrap();
+    assert_eq!(k.obrazok(o.strom.id, portret).unwrap().1, b"PORTRET");
+    std::fs::remove_dir_all(p).unwrap();
+}

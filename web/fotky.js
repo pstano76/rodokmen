@@ -18,7 +18,7 @@ function oddielFotiek(k) {
   };
   const galeria = vstup({ multiple: true });
   const fotoaparat = vstup({ capture: "environment" });
-  return p("section", { class: "oddiel fotky" }, p("h2", {}, "Fotky a dokumenty"),
+  return p("section", { class: "oddiel fotky", "data-skok": "Fotky" }, p("h2", {}, "Fotky a dokumenty"),
     k.media.length > 0 && p("div", { class: "mriezka" }, k.media.map((m, i) =>
       p("button", { "aria-label": m.title || "Fotka", klik: () => otvorFotku(k, i) },
         jeObrazok(m) ? p("img", { src: obrazok(m.id), alt: "", loading: "lazy" }) : m.title || "Súbor"))),
@@ -339,7 +339,7 @@ async function vyrezPortretu(k, m) {
 async function ponukaPortretu(k) {
   if (k.locked) return;
   const v = await vyberMoznost("Portrét", [
-    { text: "Odobrať portrét", popis: "Dá sa vrátiť krokom späť" },
+    { text: "Odobrať portrét", popis: "Výrez sa zo súboru vymaže, fotka, z ktorej vznikol, ostane. Vrátiť sa dá krokom späť, kým rodokmeň nezavrieš, potom zo zálohy." },
     ...k.media.filter(jeObrazok).length ? [{ text: "Vybrať nový", popis: "Otvor fotku nižšie na karte a v ponuke ⋮ zvoľ Použiť ako portrét" }] : [],
   ]);
   if (v === 1) return void document.querySelector("#karta .fotky")?.scrollIntoView({ behavior: "smooth" });

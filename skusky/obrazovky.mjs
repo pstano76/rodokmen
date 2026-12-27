@@ -56,6 +56,8 @@ async function spusti(rozmer) {
 }
 
 const tuk = (s, meno) => s.getByRole("button", { name: meno, exact: true }).filter({ visible: true }).first().click();
+/** Úkon z ponuky úprav osoby. */
+const ukon = async (s, meno) => { await tuk(s, "Úpravy osoby"); await s.locator("#okno").getByRole("button", { name: meno }).click(); };
 const nadpis = (s) => s.locator("#karta .hlavicka h1");
 const text = async (s, t) => s.getByText(t).filter({ visible: true }).first().waitFor({ timeout: 5000 });
 
@@ -75,7 +77,7 @@ async function telefon() {
   await text(s, "1 z 305 osôb");
   await s.locator(".osoba").first().click();
   await text(s, "Karel IV. Lucemburský");
-  await tuk(s, "Pridať");
+  await ukon(s, "Pridať príbuzného");
   assert.equal(await s.getByRole("button", { name: /^(Otec|Matka)$/ }).count(), 0, "má oboch rodičov");
   await foto("koho-pridat");
   await tuk(s, "Zrušiť");
@@ -83,7 +85,7 @@ async function telefon() {
 
   // úprava: poznámka a povolanie, ostatné ostane
   const karol = await volaj("karta", { id: 161 });
-  await tuk(s, "Upraviť");
+  await ukon(s, "Upraviť údaje");
   await foto("uprava");
   await s.getByLabel("Rodné priezvisko").fill("Václav");
   await s.getByLabel("Pridať udalosť").selectOption("education");
@@ -106,7 +108,7 @@ async function telefon() {
   assert.equal((await volaj("karta", { id: 161 })).ok.names.length, karol.ok.names.length);
 
   // dieťa: výber druhého rodiča, predvyplnené priezvisko podľa pohlavia
-  await tuk(s, "Pridať");
+  await ukon(s, "Pridať príbuzného");
   await tuk(s, "Dieťa");
   await text(s, "Kto je druhý rodič?");
   await foto("druhy-rodic");
@@ -121,7 +123,7 @@ async function telefon() {
   await text(s, /^Vrátené/);
 
   // zlý dátum upozorní, nová osoba bez mena sa neuloží
-  await tuk(s, "Pridať");
+  await ukon(s, "Pridať príbuzného");
   await tuk(s, "Partner");
   await s.getByLabel("Dátum", { exact: true }).first().fill("31.2.1350");
   await s.getByLabel("Dátum", { exact: true }).first().blur();
@@ -161,8 +163,7 @@ async function telefon() {
   await s.waitForFunction(() => !document.querySelector("#karta").textContent.includes("1.5.1370"));
 
   // odstránenie osoby a krok späť
-  await tuk(s, "Viac");
-  await tuk(s, "Odstrániť osobu");
+  await ukon(s, "Odstrániť osobu");
   await foto("odstranit-osobu");
   await tuk(s, "Odstrániť");
   await text(s, "304 osôb");
@@ -172,7 +173,7 @@ async function telefon() {
   await text(s, "Karel IV. Lucemburský");
 
   // nahradenie súborom „z počítača“: mobil má medzitým osobu navyše
-  await tuk(s, "Pridať");
+  await ukon(s, "Pridať príbuzného");
   await tuk(s, "Partner");
   await s.getByLabel("Meno", { exact: true }).fill("Mobilná");
   await tuk(s, "Uložiť");
@@ -224,7 +225,7 @@ async function tablet() {
   await text(s, "Karel IV. Lucemburský");
   await s.waitForTimeout(400);
   await foto("karta");
-  await tuk(s, "Upraviť");
+  await ukon(s, "Upraviť údaje");
   await s.getByLabel("Meno", { exact: true }).fill("Skúška");
   await foto("uprava");
   await s.locator(".osoba").nth(2).click();
@@ -237,12 +238,12 @@ async function tablet() {
   await s.fill("#hladaj", "babenberska ida");
   await s.locator("#osoby .osoba").first().click();
   await s.waitForFunction(() => document.querySelector("#karta .hlavicka h1")?.textContent.startsWith("Ida"));
-  await tuk(s, "Pridať");
+  await ukon(s, "Pridať príbuzného");
   await tuk(s, "Otec");
   await s.getByLabel("Meno", { exact: true }).fill("Skúšobný otec");
   await tuk(s, "Uložiť");
   await s.locator("#karta").getByText("Skúšobný otec").waitFor();
-  await tuk(s, "Pridať");
+  await ukon(s, "Pridať príbuzného");
   await s.getByRole("button", { name: "Matka", exact: true }).waitFor();
   await tuk(s, "Zrušiť");
   await text(s, "1 z 306 osôb");
@@ -421,7 +422,7 @@ async function strom() {
   // osoba dole otvorí kartu a Späť vráti strom
   await s.locator(".predok[data-hlavny]").click();
   await s.locator("#strom").waitFor({ state: "hidden" });
-  await text(s, "Upraviť");
+  await s.getByRole("button", { name: "Úpravy osoby" }).waitFor();
   await s.goBack();
   await s.locator(".predok[data-hlavny]").waitFor();
   await s.goBack();
@@ -531,7 +532,7 @@ async function upravy() {
   assert.equal(await s.locator("#karta .oddiel").first().locator(".osoba").count(), 2);
   await foto("karta");
 
-  await tuk(s, "Upraviť");
+  await ukon(s, "Upraviť údaje");
   await s.getByLabel("Pridať meno").selectOption("Nickname");
   await s.getByLabel("Prezývka", { exact: true }).fill("Otec vlasti");
   await cas("Narodenie").getByText("Podrobnosti a overenie").click();
@@ -564,7 +565,7 @@ async function upravy() {
   assert.deepEqual(k.events.find((e) => e.kind === "confirmation").details.map((d) => d.value), ["Prvý", "Druhý"]);
   assert.ok(k.attributes.some((a) => a.kind === "email") && k.notes.some((n) => n.kind === "registry" && n.text === "Praha 1316") && k.groups.includes("Panovníci"));
   // odobratie
-  await tuk(s, "Upraviť");
+  await ukon(s, "Upraviť údaje");
   await tuk(s, "Odstrániť: Birmovka");
   await tuk(s, "Odstrániť: Prezývka");
   await tuk(s, "Uložiť");
@@ -581,12 +582,12 @@ async function upravy() {
 
   // súrodenec a nevlastný súrodenec
   const bolo = k.parents[0].siblings.length, bolo2 = k.parents[0].paternal_half_siblings.length;
-  await tuk(s, "Pridať");
+  await ukon(s, "Pridať príbuzného");
   await tuk(s, "Súrodenec");
   await s.getByLabel("Meno", { exact: true }).fill("Brat");
   await tuk(s, "Uložiť");
   await s.locator("#karta").getByText("Brat", { exact: false }).first().waitFor();
-  await tuk(s, "Pridať");
+  await ukon(s, "Pridať príbuzného");
   await tuk(s, "Nevlastný súrodenec");
   await s.locator(".moznosti button").first().click();
   await s.getByLabel("Meno", { exact: true }).fill("Polobrat");
@@ -596,8 +597,8 @@ async function upravy() {
   assert.deepEqual([k.parents[0].siblings.length, k.parents[0].paternal_half_siblings.length], [bolo + 1, bolo2 + 1]);
 
   // väzby: adoptívny otec, odpojenie matky
-  await tuk(s, "Viac");
-  await foto("viac");
+  await tuk(s, "Úpravy osoby");
+  await foto("ukony");
   await s.getByRole("button", { name: /^Rodinné väzby/ }).click();
   await foto("vazby");
   await s.locator(".moznosti button").first().click();
@@ -606,8 +607,7 @@ async function upravy() {
   await text(s, /otec, adopcia/);
   await s.locator("#ozvena button").click();
   await text(s, /^Vrátené/);
-  await tuk(s, "Viac");
-  await s.getByRole("button", { name: /^Rodinné väzby/ }).click();
+  await ukon(s, /^Rodinné väzby/);
   await s.locator(".moznosti button").nth(1).click();
   await s.getByRole("button", { name: /^Odpojiť/ }).first().click();
   await s.waitForFunction(() => document.querySelectorAll("#karta .oddiel")[0].querySelectorAll(".osoba").length === 1);
@@ -615,15 +615,19 @@ async function upravy() {
   await s.locator("#ozvena button").click();
   await text(s, /^Vrátené/);
 
-  // zámok
-  await tuk(s, "Viac");
-  await s.getByRole("button", { name: /^Zamknúť osobu/ }).click();
-  await text(s, /Osoba je zamknutá/);
-  assert.equal(await s.locator("#karta").getByRole("button", { name: "Upraviť", exact: true }).count(), 0);
+  // zámok: poloha na karte ostane, úpravy zmiznú
+  await tuk(s, "Život");
+  await s.waitForTimeout(800);
+  const poloha = await s.evaluate(() => document.querySelector("#karta").scrollTop);
+  assert.ok(poloha > 200);
+  await tuk(s, "Odomknutá osoba, zamknúť");
+  await s.getByRole("button", { name: "Zamknutá osoba, odomknúť" }).waitFor();
+  assert.ok(Math.abs(await s.evaluate(() => document.querySelector("#karta").scrollTop) - poloha) < 60);
+  assert.equal(await s.getByRole("button", { name: "Úpravy osoby" }).count(), 0);
+  await s.waitForTimeout(300);
   await foto("zamknuta");
-  await tuk(s, "Viac");
-  await s.getByRole("button", { name: /^Odomknúť osobu/ }).click();
-  await s.locator("#karta").getByRole("button", { name: "Upraviť", exact: true }).waitFor();
+  await tuk(s, "Zamknutá osoba, odomknúť");
+  await s.getByRole("button", { name: "Úpravy osoby" }).waitFor();
 
   // osoba bez väzby
   const osob = (await volaj("stromy")).ok[0].osob;
@@ -684,7 +688,7 @@ async function filtre() {
   assert.ok(await s.locator("#osoby").getByText("Karel IV.").count() > 0);
   // filter prežije kartu aj návrat
   await s.locator("#osoby .osoba").first().click();
-  await tuk(s, "Upraviť");
+  await ukon(s, "Upraviť údaje");
   await s.goBack();
   await s.goBack();
   assert.equal(await s.locator(".stitok").count(), 3);
@@ -705,7 +709,7 @@ async function nastavenia() {
   // úvodná osoba z karty
   await s.fill("#hladaj", "babenberska ida");
   await s.locator("#osoby .osoba").first().click();
-  await tuk(s, "Viac");
+  await s.locator("#karta").getByRole("button", { name: "Ponuka" }).click();
   await s.getByRole("button", { name: /^Nastaviť ako úvodnú osobu/ }).click();
   await s.locator(".uvodna").waitFor();
   await s.goBack();
@@ -722,6 +726,14 @@ async function nastavenia() {
   await tuk(s, "Uložiť");
   await text(s, /^Prezývka domu$/);
   await foto("hore");
+  // zamknúť všetky, odomknúť jednu, odomknúť všetky
+  await tuk(s, "Zamknúť všetky");
+  await text(s, /^Zamknutých 305 z 305/);
+  await foto("zamknute");
+  assert.equal((await volaj("karta", { id: 161 })).ok.locked, true);
+  assert.equal((await volaj("skupiny")).ok.length, 7);
+  await tuk(s, "Odomknúť všetky");
+  await text(s, /^Zamknutých 0 z 305/);
   await s.getByLabel("Tmavé").check();
   assert.equal(await s.evaluate(() => getComputedStyle(document.body).backgroundColor), "rgb(24, 19, 21)");
   await s.getByLabel("Naposledy otvorený").check();
@@ -741,13 +753,13 @@ async function nastavenia() {
   await s.waitForFunction(() => document.querySelector("#karta .hlavicka h1")?.textContent.startsWith("Ida"));
   assert.equal(await s.evaluate(() => document.documentElement.dataset.tema), "tmava");
   await foto("velka-karta");
-  await tuk(s, "Upraviť");
+  await ukon(s, "Upraviť údaje");
   await s.getByLabel("Pridať údaj").selectOption({ label: "Prezývka domu" });
   await foto("velky-formular");
   await s.goBack();
   if (await s.getByText("Zahodiť rozpísané zmeny?").count()) await tuk(s, "Zahodiť");
   await s.locator(".hlavicka").waitFor();
-  await tuk(s, "Viac");
+  await s.locator("#karta").getByRole("button", { name: "Ponuka" }).click();
   await s.getByRole("button", { name: /^Zrušiť úvodnú osobu/ }).click();
   await s.locator(".uvodna").waitFor({ state: "detached" });
   assert.equal((await volaj("otvor", { id: 1, heslo: null })).ok.uvodna, null);
@@ -755,6 +767,83 @@ async function nastavenia() {
   await koniec();
 }
 
+async function karta() {
+  for (const [meno, rozmer] of [["telefon", { width: 360, height: 780 }], ["tablet-vyska", { width: 800, height: 1280 }]]) {
+    const { s, chyby, koniec } = await spusti(rozmer);
+    const foto = (m) => s.screenshot({ path: join(snimky, `karta-${meno}-${m}.png`) });
+    await tuk(s, "Otvoriť súbor");
+    await s.fill("#hladaj", "karel 1316");
+    await s.locator("#osoby .osoba").first().click();
+    await nadpis(s).waitFor();
+    await foto("hore");
+    assert.equal(await s.locator(".casti [aria-current]").count(), 0, "hore nie je zvýraznené nič");
+    assert.ok(await s.evaluate(() => { const l = document.querySelector("#karta .lista"); return l.scrollWidth <= l.clientWidth + 1; }), "ikony sa zmestia");
+    // skok na každú časť: jej nadpis je hneď pod hlavičkou, okrem konca karty
+    const casti = await s.locator(".casti button").allTextContents();
+    assert.deepEqual(casti, ["Rodičia", "Súrodenci", "Partneri a deti", "Život", "Údaje", "Poznámky", "Fotky"].filter((c) => casti.includes(c)));
+    assert.ok(casti.length >= 6);
+    for (const c of casti) {
+      await s.locator(".casti").getByRole("button", { name: c }).click();
+      await s.waitForTimeout(900);
+      const [odstup, koniecKarty] = await s.evaluate((c) => {
+        const k = document.querySelector("#karta");
+        return [document.querySelector(`[data-skok="${c}"]`).getBoundingClientRect().top - document.querySelector(".hlava").getBoundingClientRect().bottom, k.scrollTop + k.clientHeight >= k.scrollHeight - 2];
+      }, c);
+      assert.ok(Math.abs(odstup) < 3 || koniecKarty, `${c}: ${odstup}`);
+      assert.equal(await s.locator(".casti [aria-current]").textContent(), c);
+    }
+    await foto("fotky");
+    // panel: ťuknutie mimo, Späť, výber osoby
+    const panel = s.locator("#zoznam");
+    await tuk(s, "Zoznam osôb");
+    await s.fill("#hladaj", "");
+    await s.waitForTimeout(300);
+    await foto("panel");
+    await s.mouse.click(rozmer.width - 10, 400);
+    await panel.waitFor({ state: "hidden" });
+    await tuk(s, "Zoznam osôb");
+    await s.locator("#osoby .osoba[aria-current]").waitFor();
+    assert.equal(await s.locator("#osoby .osoba[aria-current] b").textContent(), "Lucemburský Karel IV.");
+    await s.goBack();
+    await panel.waitFor({ state: "hidden" });
+    assert.equal(await nadpis(s).textContent(), "Karel IV. Lucemburský");
+    await tuk(s, "Zoznam osôb");
+    await s.locator("#osoby .osoba", { hasText: "Lucemburský Jan" }).first().click();
+    await panel.waitFor({ state: "hidden" });
+    await s.waitForFunction(() => !document.querySelector("#karta h1").textContent.includes("Karel IV."));
+    await s.goBack();
+    await s.waitForFunction(() => document.querySelector("#karta h1").textContent.includes("Karel IV."));
+    // nastavenia z panela a späť
+    await tuk(s, "Zoznam osôb");
+    await s.locator("#ponuka").click();
+    await s.getByRole("button", { name: /^Nastavenia/ }).click();
+    await text(s, "Zámok osôb");
+    await s.goBack();
+    await s.locator("#nastavenia").waitFor({ state: "hidden" });
+    await nadpis(s).waitFor();
+    assert.equal(await panel.isVisible(), false);
+    // ponuka sa zatvorí ťuknutím mimo, okno s textom nie
+    await tuk(s, "Úpravy osoby");
+    await foto("ponuka");
+    await s.mouse.click(5, 5);
+    await s.locator("#okno").waitFor({ state: "hidden" });
+    // krok späť z ponuky vo výsuvnom zozname zoznam nechá otvorený
+    await tuk(s, "Zoznam osôb");
+    await s.locator("#ponuka").click();
+    await s.mouse.click(5, 5);
+    await s.locator("#okno").waitFor({ state: "hidden" });
+    assert.ok(await panel.isVisible());
+    await s.goBack();
+    await s.goBack();
+    await s.locator("#hladaj").waitFor();
+    assert.equal(await nadpis(s).isVisible(), false);
+    assert.deepEqual(chyby, []);
+    await koniec();
+  }
+}
+
+await karta();
+console.log("karta v poriadku");
 await upravy();
 console.log("úpravy v poriadku");
 await filtre();
