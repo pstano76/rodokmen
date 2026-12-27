@@ -134,9 +134,9 @@ Aplikácia 0.6.0, overené 27.12.2026: 11 skúšok na vymyslenej rodine, 4 064 s
 
 Neoverené:
 - strom potomkov na skutočnom zariadení,
-- skutočná rodinná databáza a uložené zobrazenia stromov,
+- prevod stromov uložených v pôvodnom programe,
 - tablety a telefóny s 32-bitovým systémom, prvé APK je len pre 64-bitové,
-- rýchlosť na telefóne.
+- rýchlosť pri rodokmeni s tisíckami osôb.
 
 ## 8. História dokumentu
 
