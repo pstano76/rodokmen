@@ -1,0 +1,575 @@
+//! Kde hledat osobu online: archiv s digitalizovanými matrikami pro každé místo
+//! narození, sňatku a úmrtí (kraj ze seznamu obcí) a odkazy s vyplněným hledáním na rodopisné
+//! servery. Nic se neodesílá, okno jen otevře odkaz v prohlížeči.
+
+use serde::Serialize;
+
+use crate::card::CardEvent;
+use crate::date::{DateQualifier, GenDate};
+use crate::model::{NameKind, PersonId};
+use crate::places::gazetteer::{self, GazetteerHit};
+use crate::store::{Store, StoreError};
+
+/// Archiv s digitalizovanými matrikami.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Archive {
+    /// Zkratka archivu (`soahk`, `zao` …).
+    pub id: &'static str,
+    /// Úřední název archivu.
+    pub name: &'static str,
+    /// Portál s matrikami.
+    pub url: &'static str,
+}
+
+/// Odkaz s vyplněným hledáním na rodopisném serveru.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct OnlineLink {
+    /// `familysearch`, `familysearch-sk`, `myheritage`, `geni` nebo `kdejsme`.
+    pub id: &'static str,
+    pub url: String,
+}
+
+/// Událost, která bývá zapsaná v matrice.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct RegisterEvent {
+    /// `birth` (i křest), `marriage` nebo `death` (i pohřeb).
+    pub kind: &'static str,
+    /// Roky od–do, ve kterých zápis hledat (u přibližného data širší rozmezí).
+    pub years: Option<(i32, i32)>,
+}
+
+/// Místo, kde hledat zápisy osoby v matrikách, a události, které se tam staly.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct RegisterPlace {
+    pub events: Vec<RegisterEvent>,
+    /// Místo, jak je v rodokmenu.
+    pub place: String,
+    /// Obec ze seznamu obcí, ke které místo patří.
+    pub municipality: String,
+    /// Okres („okres Ústí nad Orlicí“).
+    pub district: String,
+    /// Kraj („Pardubický kraj“).
+    pub region: String,
+    /// Stát (CZ, SK), prázdný, když místo není v seznamu obcí.
+    pub country: String,
+    /// Archiv s matrikami pro toto místo (jen v Česku).
+    pub archive: Option<Archive>,
+}
+
+/// Podklady pro hledání osoby online.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct OnlineSearch {
+    pub given: String,
+    pub surname: String,
+    /// Rodné příjmení, liší-li se od příjmení.
+    pub birth_surname: String,
+    pub birth_year: Option<i32>,
+    /// Rok narození není přesný (okolo, před …), hledá se v širším rozmezí.
+    pub birth_approx: bool,
+    pub death_year: Option<i32>,
+    /// Místo narození (nebo křtu), jak je v rodokmenu.
+    pub place: String,
+    /// Různá místa narození, sňatků a úmrtí (v tomto pořadí); události ze stejné obce
+    /// jsou v jedné položce.
+    pub registers: Vec<RegisterPlace>,
+    pub links: Vec<OnlineLink>,
+}
+
+const AHMP: Archive = Archive {
+    id: "ahmp",
+    name: "Archiv hlavního města Prahy",
+    url: "https://digi.ahmp.cz/pragapublica/",
+};
+const SOA_PRAHA: Archive = Archive {
+    id: "soapraha",
+    name: "Státní oblastní archiv v Praze",
+    url: "https://ebadatelna.soapraha.cz/",
+};
+const SOA_TREBON: Archive = Archive {
+    id: "soatrebon",
+    name: "Státní oblastní archiv v Třeboni",
+    url: "https://digi.ceskearchivy.cz/",
+};
+const SOA_PLZEN: Archive = Archive {
+    id: "soaplzen",
+    name: "Státní oblastní archiv v Plzni",
+    url: "https://www.portafontium.eu/",
+};
+const SOA_LITOMERICE: Archive = Archive {
+    id: "soalitomerice",
+    name: "Státní oblastní archiv v Litoměřicích",
+    url: "https://digi.soalitomerice.cz/digitalnibadatelna/",
+};
+const SOA_HK: Archive = Archive {
+    id: "soahk",
+    name: "Státní oblastní archiv v Hradci Králové",
+    url: "https://aron.vychodoceskearchivy.cz/",
+};
+const MZA: Archive = Archive {
+    id: "mza",
+    name: "Moravský zemský archiv v Brně",
+    url: "https://www.mza.cz/actapublica/",
+};
+const ZAO: Archive = Archive {
+    id: "zao",
+    name: "Zemský archiv v Opavě",
+    url: "https://digi.archives.cz/",
+};
+
+/// Archiv s matrikami podle kraje a okresu. Matriky leží podle hranic krajů
+/// z let 1960–2000, takže okresy Vysočiny, Prostějov, Vsetín a Semily patří
+/// jinam než zbytek dnešního kraje.
+pub fn archive_for(region: &str, district: &str) -> Option<Archive> {
+    let district = crate::search::fold(district);
+    let in_district = |name: &str| district.contains(name);
+    let region = crate::search::fold(region);
+    let in_region = |name: &str| region.contains(name);
+    let archive = if in_region("praha") {
+        AHMP
+    } else if in_region("stredocesk") {
+        SOA_PRAHA
+    } else if in_region("jihocesk") {
+        SOA_TREBON
+    } else if in_region("plzen") || in_region("karlovar") {
+        SOA_PLZEN
+    } else if in_region("ustec") {
+        SOA_LITOMERICE
+    } else if in_region("liberec") {
+        if in_district("semily") {
+            SOA_HK
+        } else {
+            SOA_LITOMERICE
+        }
+    } else if in_region("kralovehradec") || in_region("pardubic") {
+        SOA_HK
+    } else if in_region("vysocin") {
+        if in_district("pelhrimov") {
+            SOA_TREBON
+        } else if in_district("havlick") {
+            SOA_HK
+        } else {
+            MZA
+        }
+    } else if in_region("olomouc") {
+        if in_district("prostejov") { MZA } else { ZAO }
+    } else if in_region("moravskoslez") {
+        ZAO
+    } else if in_region("zlin") {
+        if in_district("vsetin") { ZAO } else { MZA }
+    } else if in_region("jihomorav") {
+        MZA
+    } else {
+        return None;
+    };
+    Some(archive)
+}
+
+/// Rok z data události a zda je jen přibližný.
+fn year_of(date: &str) -> Option<(i32, bool)> {
+    let parsed = GenDate::parse_legacy(date)?;
+    let year = (parsed.sort_key()? / 10_000) as i32;
+    let approx = match parsed {
+        GenDate::Single { qualifier, .. } => qualifier != DateQualifier::Exact,
+        _ => true,
+    };
+    Some((year, approx))
+}
+
+/// Rozmezí let, ve kterém zápis hledat.
+fn search_years(year: i32, approx: bool) -> (i32, i32) {
+    let spread = if approx { 5 } else { 2 };
+    (year - spread, year + spread)
+}
+
+fn first<'a>(events: &'a [CardEvent], kinds: &[&str]) -> Option<&'a CardEvent> {
+    kinds
+        .iter()
+        .find_map(|k| events.iter().find(|e| e.kind == *k))
+}
+
+/// Místo první z událostí daných druhů, která ho má vyplněné.
+fn place_of(events: &[CardEvent], kinds: &[&str]) -> String {
+    first(events, kinds)
+        .filter(|e| !e.place.trim().is_empty())
+        .or_else(|| {
+            kinds.iter().find_map(|k| {
+                events
+                    .iter()
+                    .find(|e| e.kind == *k && !e.place.trim().is_empty())
+            })
+        })
+        .map(|e| e.place.trim().to_string())
+        .unwrap_or_default()
+}
+
+/// Táž obec, u míst mimo seznam obcí stejně zapsané místo.
+fn same_place(a: &RegisterPlace, b: &RegisterPlace) -> bool {
+    if a.municipality.is_empty() && b.municipality.is_empty() {
+        a.place.to_lowercase() == b.place.to_lowercase()
+    } else {
+        (&a.municipality, &a.district, &a.region, &a.country)
+            == (&b.municipality, &b.district, &b.region, &b.country)
+    }
+}
+
+fn encode(s: &str) -> String {
+    let mut out = String::new();
+    for b in s.as_bytes() {
+        match *b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                out.push(*b as char)
+            }
+            b' ' => out.push('+'),
+            _ => out.push_str(&format!("%{b:02X}")),
+        }
+    }
+    out
+}
+
+/// Najde obec ze seznamu obcí k místu z rodokmenu. Bere v úvahu nadřazená místa
+/// (okres, kraj) jako upřesnění a souřadnice místa, jsou-li známé. Když první část
+/// místa v seznamu není (osada, samota: „Šebestov 111, Stachy, CZ“), zkusí postupně
+/// další části oddělené čárkou; čísla domů a země se přeskočí.
+fn municipality(
+    place: &str,
+    parents: &[String],
+    coords: Option<(f64, f64)>,
+) -> Option<GazetteerHit> {
+    let parts: Vec<String> = place
+        .split(',')
+        .map(|p| {
+            let p = p.trim();
+            gazetteer::split_house_number(p)
+                .map(|(name, _)| name)
+                .unwrap_or_else(|| p.to_string())
+        })
+        .collect();
+    (0..parts.len())
+        .filter(|&i| gazetteer::is_place_name(&parts[i]))
+        .find_map(|i| municipality_from(&parts[i], &parts[i + 1..], parents, coords))
+}
+
+fn municipality_from(
+    head: &str,
+    hints: &[String],
+    parents: &[String],
+    coords: Option<(f64, f64)>,
+) -> Option<GazetteerHit> {
+    let mut query = head.to_string();
+    for hint in hints.iter().chain(parents) {
+        query.push_str(", ");
+        query.push_str(hint);
+    }
+    let hits = gazetteer::lookup(&query, 20);
+    if let Some((lat, lon)) = coords {
+        // nejbližší shoda do 30 km
+        let near = hits
+            .iter()
+            .map(|h| {
+                (
+                    ((h.lat - lat).powi(2) + ((h.lon - lon) * 0.65).powi(2)).sqrt(),
+                    h,
+                )
+            })
+            .filter(|(d, _)| *d < 0.3)
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, h)| h.clone());
+        if near.is_some() {
+            return near;
+        }
+    }
+    hits.into_iter()
+        .find(|h| h.kind != "region" && h.kind != "district")
+}
+
+impl Store {
+    /// Podklady pro hledání osoby online (`None`, když osoba neexistuje).
+    pub fn online_search(&self, person: PersonId) -> Result<Option<OnlineSearch>, StoreError> {
+        let Some(card) = self.person_card(person)? else {
+            return Ok(None);
+        };
+        let primary = card
+            .names
+            .iter()
+            .find(|n| n.kind == NameKind::Primary)
+            .or(card.names.first());
+        let given = primary
+            .map(|n| n.given.trim().to_string())
+            .unwrap_or_default();
+        let surname = primary
+            .map(|n| n.surname.trim().to_string())
+            .unwrap_or_default();
+        let birth_surname = card
+            .names
+            .iter()
+            .find(|n| n.kind == NameKind::Birth)
+            .map(|n| n.surname.trim().to_string())
+            .filter(|s| !s.is_empty() && *s != surname)
+            .unwrap_or_default();
+
+        let birth = first(&card.events, &["birth", "baptism"]);
+        let (birth_year, birth_approx) = match birth.and_then(|e| year_of(&e.date)) {
+            Some((y, a)) => (Some(y), a),
+            None => (None, false),
+        };
+        let death_year = first(&card.events, &["death", "burial"])
+            .and_then(|e| year_of(&e.date))
+            .map(|(y, _)| y);
+        let birth_kinds = ["birth", "baptism"];
+        let place = place_of(&card.events, &birth_kinds);
+
+        // místa zápisů: narození, sňatky, úmrtí; stejná obec jen jednou
+        let years = |date: &str| year_of(date).map(|(y, a)| search_years(y, a));
+        let mut found = vec![("birth", birth.and_then(|e| years(&e.date)), place.clone())];
+        for e in card.unions.iter().flat_map(|u| &u.events) {
+            if e.kind == "marriage" {
+                found.push(("marriage", years(&e.date), e.place.trim().to_string()));
+            }
+        }
+        let death_kinds = ["death", "burial"];
+        found.push((
+            "death",
+            first(&card.events, &death_kinds).and_then(|e| years(&e.date)),
+            place_of(&card.events, &death_kinds),
+        ));
+        let mut registers: Vec<RegisterPlace> = Vec::new();
+        for (kind, years, place) in found {
+            if place.is_empty() {
+                continue;
+            }
+            let event = RegisterEvent { kind, years };
+            let at = self.register_place(place)?;
+            match registers.iter_mut().find(|r| same_place(r, &at)) {
+                Some(r) => r.events.push(event),
+                None => registers.push(RegisterPlace {
+                    events: vec![event],
+                    ..at
+                }),
+            }
+        }
+        let birth_at = registers
+            .iter()
+            .find(|r| r.events.iter().any(|e| e.kind == "birth"));
+        let municipality = birth_at.map(|r| r.municipality.as_str()).unwrap_or("");
+        let slovak = registers.iter().any(|r| r.country == "SK");
+        let abroad = birth_at
+            .or(registers.first())
+            .is_some_and(|r| r.country == "SK");
+
+        let search = OnlineSearch {
+            links: links(
+                &given,
+                &surname,
+                &birth_surname,
+                birth_year,
+                birth_approx,
+                death_year,
+                municipality,
+                slovak,
+                !abroad,
+            ),
+            given,
+            surname,
+            birth_surname,
+            birth_year,
+            birth_approx,
+            death_year,
+            place,
+            registers,
+        };
+        Ok(Some(search))
+    }
+
+    /// Obec, kraj a archiv pro místo z rodokmenu (zatím bez událostí).
+    fn register_place(&self, place: String) -> Result<RegisterPlace, StoreError> {
+        let parents = self.place_parent_names(&place)?;
+        let coords = self.place_coordinates()?.get(&place).copied();
+        let (municipality, district, region, country) = match municipality(&place, &parents, coords)
+        {
+            Some(h) => (h.name, h.district, h.region, h.country),
+            None => Default::default(),
+        };
+        let archive = if country == "CZ" {
+            archive_for(&region, &district)
+        } else {
+            None
+        };
+        Ok(RegisterPlace {
+            events: Vec::new(),
+            place,
+            municipality,
+            district,
+            region,
+            country,
+            archive,
+        })
+    }
+
+    /// Názvy nadřazených míst (obec, okres, kraj …), od nejbližšího.
+    fn place_parent_names(&self, place: &str) -> Result<Vec<String>, StoreError> {
+        let mut stmt = self.conn.prepare(
+            "WITH RECURSIVE up(id, name, parent, depth) AS (
+                 SELECT id, name, parent, 0 FROM place WHERE name = ?1
+                 UNION ALL
+                 SELECT p.id, p.name, p.parent, up.depth + 1
+                 FROM place p JOIN up ON p.id = up.parent WHERE up.depth < 20
+             )
+             SELECT name FROM up WHERE depth > 0 ORDER BY depth",
+        )?;
+        let names = stmt
+            .query_map([place], |r| r.get::<_, String>(0))?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(names)
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn links(
+    given: &str,
+    surname: &str,
+    birth_surname: &str,
+    birth_year: Option<i32>,
+    birth_approx: bool,
+    death_year: Option<i32>,
+    municipality: &str,
+    slovak: bool,
+    czech_names: bool,
+) -> Vec<OnlineLink> {
+    let mut links = Vec::new();
+    if given.is_empty() && surname.is_empty() {
+        return links;
+    }
+    // v záznamech o narození je rodné příjmení
+    let record_surname = if birth_surname.is_empty() {
+        surname
+    } else {
+        birth_surname
+    };
+    let first_given = given.split_whitespace().next().unwrap_or_default();
+
+    let mut fs = format!(
+        "https://www.familysearch.org/search/record/results?q.givenName={}&q.surname={}",
+        encode(given),
+        encode(record_surname)
+    );
+    if let Some((from, to)) = birth_year.map(|y| search_years(y, birth_approx)) {
+        fs.push_str(&format!(
+            "&q.birthLikeDate.from={}&q.birthLikeDate.to={}",
+            from, to
+        ));
+    }
+    if !municipality.is_empty() {
+        fs.push_str(&format!("&q.birthLikePlace={}", encode(municipality)));
+    }
+    if let Some(y) = death_year {
+        fs.push_str(&format!(
+            "&q.deathLikeDate.from={}&q.deathLikeDate.to={}",
+            y - 2,
+            y + 2
+        ));
+    }
+    links.push(OnlineLink {
+        id: "familysearch",
+        url: fs.clone(),
+    });
+    if slovak {
+        // slovenské matriky jsou digitalizované na FamilySearch (sbírka 1554443)
+        links.push(OnlineLink {
+            id: "familysearch-sk",
+            url: fs.replacen(
+                "/search/record/results?",
+                "/search/record/results?f.collectionId=1554443&",
+                1,
+            ),
+        });
+    }
+    if !first_given.is_empty() && !record_surname.is_empty() {
+        let slug = format!("{}_{}", first_given, record_surname.replace(' ', "_")).to_lowercase();
+        links.push(OnlineLink {
+            id: "myheritage",
+            url: format!("https://www.myheritage.com/names/{}", encode(&slug)),
+        });
+    }
+    links.push(OnlineLink {
+        id: "geni",
+        url: format!(
+            "https://www.geni.com/search?search_type=people&names={}",
+            encode(format!("{given} {surname}").trim())
+        ),
+    });
+    if !record_surname.is_empty() && czech_names {
+        links.push(OnlineLink {
+            id: "kdejsme",
+            url: format!(
+                "https://www.kdejsme.cz/prijmeni/{}/hustota/",
+                encode(record_surname).replace('+', "%20")
+            ),
+        });
+    }
+    links
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn archives_by_region() {
+        let a = |r: &str, d: &str| archive_for(r, d).map(|a| a.id);
+        assert_eq!(
+            a("Královéhradecký kraj", "okres Hradec Králové"),
+            Some("soahk")
+        );
+        assert_eq!(a("Pardubický kraj", "okres Ústí nad Orlicí"), Some("soahk"));
+        assert_eq!(a("Olomoucký kraj", "okres Olomouc"), Some("zao"));
+        assert_eq!(a("Olomoucký kraj", "okres Prostějov"), Some("mza"));
+        assert_eq!(a("Kraj Vysočina", "okres Pelhřimov"), Some("soatrebon"));
+        assert_eq!(a("Kraj Vysočina", "okres Havlíčkův Brod"), Some("soahk"));
+        assert_eq!(a("Kraj Vysočina", "okres Třebíč"), Some("mza"));
+        assert_eq!(a("Zlínský kraj", "okres Vsetín"), Some("zao"));
+        assert_eq!(a("Zlínský kraj", "okres Zlín"), Some("mza"));
+        assert_eq!(a("Zlínský kraj", "okres Kroměříž"), Some("mza"));
+        assert_eq!(a("Zlínský kraj", "okres Uherské Hradiště"), Some("mza"));
+        assert_eq!(a("Jihomoravský kraj", "okres Znojmo"), Some("mza"));
+        assert_eq!(a("Liberecký kraj", "okres Semily"), Some("soahk"));
+        assert_eq!(a("Liberecký kraj", "okres Liberec"), Some("soalitomerice"));
+        assert_eq!(a("Pardubický kraj", "okres Svitavy"), Some("soahk"));
+        assert_eq!(
+            a("Jihočeský kraj", "okres Jindřichův Hradec"),
+            Some("soatrebon")
+        );
+        assert_eq!(a("Hlavní město Praha", ""), Some("ahmp"));
+        assert_eq!(a("Středočeský kraj", "okres Kladno"), Some("soapraha"));
+        assert_eq!(a("Žilinský kraj", "okres Žilina"), None);
+    }
+
+    #[test]
+    fn archive_for_border_towns() {
+        // názvy krajů a okresů bere ze seznamu obcí, tak jako okno Hledat online
+        let a = |place: &str| {
+            let hit = municipality(place, &[], None).expect(place);
+            archive_for(&hit.region, &hit.district).map(|a| a.id)
+        };
+        assert_eq!(a("Valašské Meziříčí"), Some("zao"));
+        assert_eq!(a("Holešov"), Some("mza"));
+        assert_eq!(a("Jilemnice"), Some("soahk"));
+        assert_eq!(a("Moravská Třebová"), Some("soahk"));
+    }
+
+    #[test]
+    fn place_parts_fall_back_to_municipality() {
+        // osada se v seznamu obcí nenajde, obec za čárkou ano (číslo domu a země se přeskočí)
+        let hit = municipality("Šebestov 111, Stachy, CZ", &[], None).expect("obec Stachy");
+        assert_eq!(hit.name, "Stachy");
+        assert!(hit.district.contains("Prachatice"), "{hit:?}");
+        assert!(!gazetteer::is_place_name("CZ"));
+        assert!(!gazetteer::is_place_name("111"));
+        assert!(!gazetteer::is_place_name("Česká republika"));
+        assert!(gazetteer::is_place_name("Stachy"));
+    }
+
+    #[test]
+    fn encodes_query() {
+        assert_eq!(encode("Jan Novák"), "Jan+Nov%C3%A1k");
+    }
+}

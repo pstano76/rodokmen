@@ -1,0 +1,105 @@
+name: APK
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      NDK: 28.2.13676358
+      API: 29
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Knižnice na skúšky
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libxdo-dev libssl-dev
+          npm install --no-audit --no-fund
+
+      - name: Skúšky aplikácie a prevodov
+        run: |
+          cargo test -p rodokmen
+          cargo test -p atavia-core --test legacy_import --test legacy_generated --test password --test edit
+
+      - name: Nástroje pre Android
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK" > /dev/null || true
+          BIN="$ANDROID_HOME/ndk/$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          test -x "$BIN/aarch64-linux-android$API-clang"
+          echo "$BIN" >> "$GITHUB_PATH"
+          {
+            echo "JAVA_HOME=$JAVA_HOME_17_X64"
+            echo "NDK_HOME=$ANDROID_HOME/ndk/$NDK"
+            echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK"
+            echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/$NDK"
+            echo "CC_aarch64_linux_android=$BIN/aarch64-linux-android$API-clang"
+            echo "AR_aarch64_linux_android=$BIN/llvm-ar"
+            echo "RANLIB_aarch64_linux_android=$BIN/llvm-ranlib"
+          } >> "$GITHUB_ENV"
+
+      - name: Projekt pre Android
+        run: |
+          npx tauri android init --ci --skip-targets-install
+          npx tauri icon app/ikona.svg
+          G=app/gen/android/app/src/main
+          # rodinné údaje sa nemajú samy zálohovať do cloudu
+          sed -i 's/<application/<application android:allowBackup="false"/' "$G/AndroidManifest.xml"
+          grep -q 'allowBackup="false"' "$G/AndroidManifest.xml"
+          # na starších Androidoch nekresliť pod horný a dolný pruh systému
+          find "$G" -name MainActivity.kt -exec sed -i '/enableEdgeToEdge/d' {} +
+
+      - name: Zostavenie APK
+        run: npx tauri android build --apk --target aarch64 --ci
+
+      - name: Podpis APK
+        env:
+          KLUC: ${{ secrets.PODPIS_KLUC }}
+          HESLO: ${{ secrets.PODPIS_HESLO }}
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          VSTUP=$(find app/gen/android/app/build/outputs/apk -name '*release*.apk' | head -1)
+          test -n "$VSTUP"
+          if [ -n "$KLUC" ]; then
+            echo "$KLUC" | base64 -d > "$RUNNER_TEMP/kluc.jks"
+          else
+            echo "::warning::Chýba trvalý podpisový kľúč. Toto APK sa nedá nainštalovať ako aktualizácia."
+            HESLO=docasne
+            keytool -genkeypair -keystore "$RUNNER_TEMP/kluc.jks" -storepass "$HESLO" -alias rodokmen \
+              -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Rodokmen docasny"
+          fi
+          VERZIA=$(node -p "require('./app/tauri.conf.json').version")
+          mkdir -p von
+          "$BT/zipalign" -P 16 -f 4 "$VSTUP" "$RUNNER_TEMP/zarovnane.apk"
+          HESLO="$HESLO" "$BT/apksigner" sign --ks "$RUNNER_TEMP/kluc.jks" --ks-pass env:HESLO \
+            --out "von/Rodokmen-$VERZIA.apk" "$RUNNER_TEMP/zarovnane.apk"
+          "$BT/apksigner" verify --print-certs "von/Rodokmen-$VERZIA.apk"
+          "$BT/aapt2" dump badging "von/Rodokmen-$VERZIA.apk" | grep -E '^(package|minSdk|sdkVersion|targetSdk|native-code)'
+          echo "VERZIA=$VERZIA" >> "$GITHUB_ENV"
+
+      - name: Zverejnenie v Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete "v$VERZIA" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "v$VERZIA" von/*.apk --prerelease --target "$GITHUB_SHA" \
+            --title "Rodokmeň $VERZIA" --notes "Skúšobné APK pre Android 10 a novší, 64-bitový procesor ARM."

@@ -1,0 +1,95 @@
+# ZASADY_VYVOJA.md
+
+Projekt: rodinný rodokmeň pre Android na základe programu Atavia 2
+Verzia dokumentu: 0.2 (27.12.2026)
+Stav: aplikácia 0.1.0 je napísaná a odskúšaná na počítači, APK ešte nie je zostavené
+
+## 1. Rozhodnutia
+
+| # | Dátum | Rozhodnutie | Dôvod |
+|---|---|---|---|
+| R1 | 27.12.2026 | Ideme cestou B (Atavia pre Android) s možným prechodom na C (vlastný program) | Pôvodný autor vydáva zmeny veľmi rýchlo a smer vývoja nie je istý |
+| R2 | 27.12.2026 | Mobil musí vedieť aj zapisovať, nielen prezerať | Počítač nie je po ruke |
+| R3 | 27.12.2026 | Používatelia: rodina, nie verejnosť | Určil vlastník projektu |
+| R4 | 27.12.2026 | Jadro Atavie prevziať bez zmien, obrazovky pre mobil písať vlastné (pôvodne N1 a N2) | Schválil vlastník projektu |
+| R5 | 27.12.2026 | Jadro zmrazené na 2.1.26, commit d99dc06c7cefe147366c320039b4471d14a4ffaa (pôvodne N3) | Súčasť schváleného postupu |
+| R6 | 27.12.2026 | APK sa zostavuje na GitHube, účet pstano76 | Určil vlastník projektu |
+| R7 | 27.12.2026 | Zariadenia: Pixel 10a, Lenovo Yoga Tab 11, ostatné najmenej Android 10 | Určil vlastník projektu |
+
+## 2. Návrhy, ktoré ešte čakajú na schválenie
+
+| # | Návrh | Dôvod |
+|---|---|---|
+| N4 | Pracovný názov Rodokmeň, označenie sk.pstano.rodokmen | Rodina si nemá mýliť náš program s Ataviou. Názov sa dá zmeniť aj neskôr, označenie po prvom zapisovaní už nie |
+| N5 | Súkromný repozitár | Rodinný projekt. Zdrojový kód dostane každý, kto dostane aplikáciu |
+
+## 3. Pravidlá pre údaje
+
+1. Pôvodný súbor .rod, .rodx alebo .rodz sa nikdy nemení. Prevod vždy vytvorí nový súbor.
+2. Pracovný formát je .atavia, rovnaký ako v počítači. Vlastný formát nezavádzame.
+3. Pred každým väčším zásahom a pri otvorení sa robí záloha.
+4. Jeden rodokmeň sa v rovnakom čase upravuje len na jednom zariadení. Automatické zlučovanie zmien nie je súčasťou prvej verzie.
+5. Skutočné rodokmene, fotky a heslá nepatria do repozitára so zdrojovým kódom. Skúšame na vzorkách.
+
+6. Aplikácia pracuje s vlastnou kópiou súboru. Rodokmeň s heslom ostáva s heslom aj v kópii.
+7. Automatická záloha Androidu do cloudu je vypnutá, údaje ostávajú v zariadení.
+8. Pred verziou so zapisovaním musí existovať trvalý podpisový kľúč. Bez neho by aktualizácia vyžadovala odinštalovanie a tým stratu údajov v aplikácii.
+
+## 4. Licencia
+
+- Atavia 2 je pod GPL-3.0-or-later. Náš program, ktorý z nej vychádza, bude pod rovnakou licenciou, a to aj po prechode na C, kým obsahuje jej jadro.
+- Kto z rodiny dostane aplikáciu, musí mať možnosť získať aj zdrojový kód.
+- Zachovať autorstvo: Martin "Nethar" Doležal. Naše zmeny označiť s dátumom.
+
+## 5. Etapy
+
+| Etapa | Obsah | Hotové, keď |
+|---|---|---|
+| E0 | Overenie prevodu a zápisu na vzorkách | Splnené 27.12.2026 |
+| E1 | Prvé APK: otvorí súbor, zoznam a hľadanie osôb, karta osoby | Karel IV: 305 osôb, Antika: 203 osôb priamo na telefóne. Rozpracované: chýba zostavenie na GitHube |
+| E2 | Zápis: úprava osoby, pridanie rodiča, partnera, dieťaťa, Späť | Zmena z mobilu je viditeľná v počítači a naopak |
+| E3 | Fotky a fotenie dokumentov | Fotka z mobilu je pri osobe aj v počítači |
+| E4 | Strom na dotyk | Prechod medzi príbuznými ťuknutím |
+
+## 6. Kontrolné čísla
+
+Zdroj: vzorky karelIV.zip a antika.zip. Sú to databázy .rodz s príponou .zip.
+
+| Údaj | Karel IV | Antika |
+|---|---|---|
+| Osoby | 305 | 203 |
+| Rodiny po prevode | 154 | 101 |
+| Zapísané partnerstvá v pôvodnom súbore | 124 | 37 |
+| Väzby dieťa a rodič | 362 | 173 |
+| Fotky / portréty | 44 / 24 | 0 / 0 |
+| Skupiny | 7 | 0 |
+| Poznámky | 99 | 0 |
+| Známe dátumy narodenia / úmrtia | 195 / 265 | 0 / 0 |
+
+Rodín je viac než partnerstiev, lebo Atavia vytvorí rodinu aj deťom rodičov bez zapísaného zväzku.
+Otáznik namiesto dátumu narodenia, úmrtia alebo svadby Atavia prevedie na prázdny údaj.
+
+Kontrolná osoba: Karel IV. (13.5.1316 – 29.11.1378), 11 detí, 4 manželky, 10 fotiek.
+
+## 7. Overené a neoverené
+
+Overené 27.12.2026 na Linuxe:
+- prevod oboch vzoriek bez upozornení, uloženie a znovuotvorenie bez rozdielu,
+- mená, väzby na rodičov, známe dátumy, zamestnania, skupiny a počty poznámok súhlasia s pôvodným súborom,
+- všetkých 68 obrázkov vzorky Karel IV je bajt po bajte zhodných,
+- pridanie dieťaťa, znovuotvorenie, zmazanie, Späť a Znova fungujú.
+
+Aplikácia 0.1.0, overené 27.12.2026 na Linuxe v rozmere telefónu a tabletu:
+- otvorenie vzorky Karel IV, hľadanie, karta, portréty, prepínanie osôb, Späť,
+- 3 vlastné skúšky na vymyslenej rodine: prevod a znovuotvorenie, heslo, poškodený a cudzí súbor.
+
+Neoverené:
+- zostavenie a beh na Androide vrátane výberu súboru a gesta Späť,
+- skutočná rodinná databáza a uložené zobrazenia stromov,
+- tablety a telefóny s 32-bitovým systémom, prvé APK je len pre 64-bitové,
+- rýchlosť na telefóne.
+
+## 8. História dokumentu
+
+- 0.2 (27.12.2026): rozhodnutia R4 až R7, pravidlá 6 až 8, stav aplikácie 0.1.0.
+- 0.1 (27.12.2026): založenie, rozhodnutia R1 až R3, výsledky E0.

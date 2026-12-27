@@ -1,0 +1,94 @@
+[workspace]
+resolver = "3"
+members = ["jadro/atavia-core", "jadro/atavia-seal", "app"]
+
+[workspace.package]
+version = "2.1.26"
+edition = "2024"
+authors = ["Martin \"Nethar\" Doležal"]
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+# SQLCipher: SQLite se šifrováním (rodokmen chráněný heslem), OpenSSL se přibalí
+rusqlite = { version = "0.44", features = ["backup", "bundled-sqlcipher-vendored-openssl", "session"] }
+quick-xml = "0.42"
+zip = "9"
+encoding_rs = "0.8"
+# zálohy: fotky a dokumenty se ukládají jednou podle otisku SHA-256
+sha2 = "0.11"
+# zaheslovaný web (web/site/lock.rs, crates/atavia-seal)
+aes-gcm = "0.11"
+pbkdf2 = { version = "0.13", features = ["hmac"] }
+getrandom = "0.4"
+flate2 = "1"
+unicode-normalization = "0.1"
+# tisk a export stromů (SVG -> PDF, PNG)
+krilla = "0.8"
+krilla-svg = "0.8"
+usvg = { version = "0.47", default-features = false, features = ["text"] }
+# QR platba v okně Podpořte Atavii
+qrcode = { version = "0.15", default-features = false, features = ["std", "svg"] }
+resvg = { version = "0.47", default-features = false, features = ["text", "raster-images"] }
+# velký obrázek PNG se zapisuje proudově po řádcích (stejná verze, jakou používá tiny-skia)
+png = "0.18"
+# rozměry portrétů v knize rodu (stejná verze, jakou už používá usvg)
+imagesize = "0.14"
+# zmenšené obrázky v PDF (media/print.rs)
+jpeg-encoder = "0.7"
+# převod velkých BMP a TIFF na JPG a zmenšení velkých JPG (media/shrink.rs)
+image = { version = "0.25", default-features = false, features = ["bmp", "jpeg", "tiff"] }
+
+# SQLite (C) i v ladicím sestavení a testech optimalizovaný: dotazy rodokmenu jsou jinak
+# několikrát pomalejší a pomalé testy výkonu (tests/generated.rs) měří spíš ladicí sestavení.
+[profile.dev.package.libsqlite3-sys]
+opt-level = 3
+
+# Totéž pro čtení a zápis obrázků: v ladicím sestavení by se snímky do PDF zmenšovaly
+# několik sekund každý (media/print.rs).
+# Klíč zaheslovaného webu se počítá schválně dlouho (web/site/lock.rs).
+[profile.dev.package.sha2]
+opt-level = 3
+[profile.dev.package.atavia-seal]
+opt-level = 3
+# Náhledy fotek na webu (web/site/thumbs.rs).
+[profile.dev.package.image]
+opt-level = 3
+[profile.dev.package.jpeg-encoder]
+opt-level = 3
+[profile.dev.package.zune-jpeg]
+opt-level = 3
+[profile.dev.package.png]
+opt-level = 3
+[profile.dev.package.tiny-skia]
+opt-level = 3
+[profile.dev.package.resvg]
+opt-level = 3
+# Kreslení PDF: kniha rodu má i přes tisíc stran a v ladicím sestavení by se dělala několik minut.
+[profile.dev.package.krilla]
+opt-level = 3
+[profile.dev.package.krilla-svg]
+opt-level = 3
+[profile.dev.package.usvg]
+opt-level = 3
+[profile.dev.package.rustybuzz]
+opt-level = 3
+[profile.dev.package.ttf-parser]
+opt-level = 3
+[profile.dev.package.skrifa]
+opt-level = 3
+[profile.dev.package.read-fonts]
+opt-level = 3
+[profile.dev.package.roxmltree]
+opt-level = 3
+[profile.dev.package.zlib-rs]
+opt-level = 3
+[profile.dev.package.siphasher]
+opt-level = 3
+[profile.dev.package.pdf-writer]
+opt-level = 3
+
+[profile.release]
+opt-level = 3
+strip = true

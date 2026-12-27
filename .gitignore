@@ -1,0 +1,11 @@
+node_modules/
+target/
+app/gen/
+*.jks
+*.keystore
+*.rod
+*.rodz
+*.rodx
+*.ged
+*.atavia
+*.ancestry
