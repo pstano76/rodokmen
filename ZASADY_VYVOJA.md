@@ -1,8 +1,8 @@
 # ZASADY_VYVOJA.md
 
 Projekt: rodinný rodokmeň pre Android na základe programu Atavia 2
-Verzia dokumentu: 0.10 (27.12.2026)
-Stav: 0.5.0 so stromom predkov overená. 0.6.0 s potomkami čaká na skúšku
+Verzia dokumentu: 0.11 (27.12.2026)
+Stav: 0.6.0 s potomkami overená. 0.7.0 s novým vzhľadom čaká na skúšku. Synchronizácia je naplánovaná, nie je napísaná
 
 ## 1. Rozhodnutia
 
@@ -21,19 +21,21 @@ Stav: 0.5.0 so stromom predkov overená. 0.6.0 s potomkami čaká na skúšku
 | R11 | 27.12.2026 | Fotky: prezeranie, pridanie z galérie a odfotením, portrét (verzia 0.4.0) | Schválil vlastník projektu |
 | R12 | 27.12.2026 | Fotky sa pri pridaní zmenšia na najviac 2 500 bodov na dlhšej strane | Schválil vlastník projektu |
 | R13 | 27.12.2026 | Strom na dotyk: najprv predkovia (verzia 0.5.0), potomkovia neskôr | Schválil vlastník projektu |
+| R14 | 27.12.2026 | Zmeny z viacerých zariadení sa majú spájať cez spoločný súbor na Disku Google, ako v HomeEnergies a BločekQR | Želanie vlastníka projektu, v oboch appkách to funguje |
+| R15 | 27.12.2026 | Vlastný vzhľad odlišný od ostatných appiek vlastníka | Želanie vlastníka projektu |
 
 ## 2. Návrhy, ktoré ešte čakajú na schválenie
 
 | # | Návrh | Dôvod |
 |---|---|---|
-| | Teraz žiadne | |
+| N6 | Synchronizácia podľa časti 9 | Pokus z 27.12.2026 potvrdil, že jadro vie spojiť dve kópie |
 
 ## 3. Pravidlá pre údaje
 
 1. Pôvodný súbor .rod, .rodx alebo .rodz sa nikdy nemení. Prevod vždy vytvorí nový súbor.
 2. Pracovný formát je .atavia, rovnaký ako v počítači. Vlastný formát nezavádzame.
 3. Pred každým väčším zásahom a pri otvorení sa robí záloha.
-4. Jeden rodokmeň sa v rovnakom čase upravuje len na jednom zariadení. Automatické zlučovanie zmien nie je súčasťou prvej verzie.
+4. Kým nie je hotová synchronizácia (E5), jeden rodokmeň sa v rovnakom čase upravuje len na jednom zariadení.
 5. Skutočné rodokmene, fotky a heslá nepatria do repozitára so zdrojovým kódom. Skúšame na vzorkách.
 
 6. Aplikácia pracuje s vlastnou kópiou súboru. Rodokmeň s heslom ostáva s heslom aj v kópii.
@@ -51,6 +53,15 @@ Stav: 0.5.0 so stromom predkov overená. 0.6.0 s potomkami čaká na skúšku
 17. Strom predkov kreslí vlastnú rodinu osoby, a ak nie je zapísaná, prvú inú (adoptívnu, nevlastnú, pestúnsku). Taký rodič je označený. Predok, ktorý je v rode viackrát, je v strome viackrát.
 18. Strom potomkov kreslí osobu s partnermi v spoločnom ráme a čiara k deťom vedie spod druhého rodiča. Posledná generácia je bez partnerov. Najviac 1 500 osôb, pri väčšom počte sa ukáže menej generácií.
 19. Po každej zmene rozloženia stromu spustiť `skusky/rozlozenie.mjs` na oboch vzorkách: nič sa nesmie prekrývať ani krížiť.
+
+### Vzhľad (od 0.7.0)
+
+- Námet: krížiková výšivka. Ľanové plátno, červená a čierna niť, v tmavom režime tmavé plátno a svetlá niť.
+- Nepoužívať modrú, tyrkysovú, zelenú a jantárovú: patria appkám HomeEnergies, BločekQR a Meniny.
+- Písma sú pribalené: Brygada 1918 na mená a nadpisy, Alegreya Sans na údaje. Obe pod licenciou OFL.
+- Muž je čierny štvorec, žena červený kosoštvorec. Rozlíšenie nikdy nesmie stáť len na farbe.
+- Červená značí niť a výber, hlavné tlačidlá sú čierne. Rohy najviac 4 body.
+- Vzor, stehy a ikonu vyrába `nastroje/vzor.py`. Vzor je vlastný.
 
 ### Podpis
 
@@ -76,7 +87,8 @@ Stav: 0.5.0 so stromom predkov overená. 0.6.0 s potomkami čaká na skúšku
 | E1 | Prvé APK: otvorí súbor, zoznam a hľadanie osôb, karta osoby | Karel IV: 305 osôb, Antika: 203 osôb priamo na telefóne. Splnené 27.12.2026 |
 | E2 | Zápis: úprava osoby, pridanie rodiča, partnera, dieťaťa, Späť, súbor pre počítač | Zmena z mobilu je viditeľná v počítači a naopak. Splnené 27.12.2026 |
 | E3 | Fotky a fotenie dokumentov | Splnené 27.12.2026 |
-| E4 | Strom na dotyk | Prechod medzi príbuznými ťuknutím. Predkovia splnení 27.12.2026, potomkovia vydaní a čakajú na skúšku |
+| E4 | Strom na dotyk | Prechod medzi príbuznými ťuknutím. Splnené 27.12.2026 |
+| E5 | Synchronizácia cez Disk Google (časť 9) | Zmeny z telefónu a tabletu sú po dvoch synchronizáciách v oboch |
 
 ## 6. Kontrolné čísla
 
@@ -132,14 +144,38 @@ Overené 27.12.2026 (vlastník projektu): verzia 0.5.0 na telefóne aj tablete, 
 
 Aplikácia 0.6.0, overené 27.12.2026: 11 skúšok na vymyslenej rodine, 4 064 stromov z oboch vzoriek bez prekrytia a bez krížení čiar. Karel IV má 11 detí a v 3 generáciách je ich s ním 14, zhodne s pôvodným súborom.
 
+Overené 27.12.2026 (vlastník projektu): verzia 0.6.0, potomkovia vo vlastnom rodokmeni zbežne, nie všetkých viac než 200 osôb.
+
+Aplikácia 0.7.0, overené 27.12.2026: všetky skúšky v svetlom aj tmavom režime, telefón aj tablet.
+
 Neoverené:
-- strom potomkov na skutočnom zariadení,
+- nový vzhľad na skutočnom zariadení,
 - prevod stromov uložených v pôvodnom programe,
 - tablety a telefóny s 32-bitovým systémom, prvé APK je len pre 64-bitové,
 - rýchlosť pri rodokmeni s tisíckami osôb.
 
-## 8. História dokumentu
+## 8. Pokus so spájaním (27.12.2026)
 
+Dve kópie vzorky Karel IV: v A pridané dieťa, v B pridané iné dieťa a odstránená Ida Babenberská.
+- Jadro (`merge_proposal`, `merge_from`) spoznalo 304 z 305 osôb podľa ID a spojilo kópie za 0,1 s (skúšobné zostavenie na počítači).
+- Obe pridané deti ostali, hoci obe mali číslo 306. Fotky sa nezdvojili, chybné odkazy 0.
+- Odstránená osoba sa vrátila. Jadro bez pôvodného stavu nevie, že ju niekto zmazal zámerne.
+
+## 9. Plán synchronizácie (návrh)
+
+Podľa HomeEnergies (M7b) a BločekQR (časti 28 a 29):
+1. Spoločný súbor `.atavia` na Disku Google vyberie človek systémovým oknom. Aplikácia si nechá trvalý prístup, sieť sama nepoužíva. Do manifestu patrí `DOCUMENTS_PROVIDER`, inak prístup po aktualizácii zanikne (chyba HomeEnergies 0.9.1).
+2. Každé zariadenie si pamätá stav z poslednej synchronizácie. Porovnaním s ním zistí, čo sa zmenilo tu a čo inde.
+3. Zmena len na jednej strane sa prevezme sama vrátane zmazania. Pred zápisom sa spraví záloha.
+4. Rovnaký údaj zmenený na oboch stranách: rozhodne človek. Pri rodokmeni sa nemá stratiť zistený údaj len preto, že je starší.
+5. Osoba na jednej strane zmazaná a na druhej upravená ostane a aplikácia upozorní.
+6. Krok 1 ručne tlačidlom, krok 2 sám pri otvorení a zatvorení, až keď krok 1 prejde na telefóne a tablete.
+
+Rozdiely oproti HomeEnergies: súbor má desiatky MB namiesto stoviek kB, preto sa posiela len pri zmene. Atavia na počítači o synchronizácii nevie: súbor, ktorý má otvorený, zároveň nesmie prepisovať mobil. Riešenie pre počítač treba overiť osobitne.
+
+## 10. História dokumentu
+
+- 0.11 (27.12.2026): rozhodnutia R14 a R15, vzhľad 0.7.0, pokus so spájaním, plán synchronizácie. Opravené tvrdenie, že zmeny z dvoch zariadení sa spojiť nedajú.
 - 0.10 (27.12.2026): pravidlá 18 a 19, verzia 0.6.0.
 - 0.9 (27.12.2026): rozhodnutie R13, pravidlo 17, verzia 0.5.0.
 - 0.8 (27.12.2026): rozhodnutia R11 a R12, pravidlá 14 až 16, verzia 0.4.0.

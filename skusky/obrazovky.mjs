@@ -24,7 +24,7 @@ async function spusti(rozmer) {
   createInterface({ input: jadro.stdout }).on("line", (l) => { const { n, r } = JSON.parse(l); cakaju.get(n)(r); cakaju.delete(n); });
   const volaj = (prikaz, udaje) => new Promise((ok) => { cakaju.set(++n, ok); jadro.stdin.write(`${JSON.stringify({ n, prikaz, udaje: udaje ?? {} })}\n`); });
   const prehliadac = await chromium.launch({ executablePath: "/usr/bin/google-chrome", args: ["--no-sandbox"] });
-  const s = await (await prehliadac.newContext({ viewport: rozmer, hasTouch: true, locale: "sk", timezoneId: "Europe/Bratislava" })).newPage();
+  const s = await (await prehliadac.newContext({ viewport: rozmer, colorScheme: process.env.TMAVY ? "dark" : "light", hasTouch: true, locale: "sk", timezoneId: "Europe/Bratislava" })).newPage();
   s.setDefaultTimeout(7000);
   const chyby = [];
   s.on("pageerror", (e) => chyby.push(String(e)));
@@ -48,7 +48,7 @@ async function spusti(rozmer) {
     }
     const f = join(WEB, cesta === "/" ? "index.html" : cesta);
     try {
-      return await r.fulfill({ body: readFileSync(f), contentType: { ".js": "text/javascript", ".css": "text/css", ".html": "text/html" }[extname(f)] ?? "text/plain" });
+      return await r.fulfill({ body: readFileSync(f), contentType: { ".js": "text/javascript", ".css": "text/css", ".html": "text/html", ".svg": "image/svg+xml", ".woff2": "font/woff2" }[extname(f)] ?? "text/plain" });
     } catch { return r.fulfill({ status: 404 }); }
   });
   await s.goto("http://app.test/");
@@ -64,11 +64,21 @@ async function telefon() {
   const foto = (m) => s.screenshot({ path: join(snimky, `telefon-${m}.png`) });
   await tuk(s, "Otvoriť súbor");
   await text(s, "305 osôb");
+  // abeceda: skok na písmeno, ktoré ešte nie je vykreslené
+  const pismena = await s.locator("#abeceda span").allTextContents();
+  await s.locator("#abeceda span", { hasText: pismena.at(-1) }).last().click();
+  assert.equal(await s.evaluate(() => { const r = document.querySelector("#osoby").getBoundingClientRect(); return [...document.querySelectorAll(".pismeno")].filter((e) => e.getBoundingClientRect().top <= r.top + 2).at(-1)?.textContent ?? ""; }).then((x) => pismena.includes(x)), true);
+  await text(s, pismena.at(-1));
+  await s.locator("#abeceda span", { hasText: "L" }).first().click();
+  await foto("zoznam");
   await s.fill("#hladaj", "karel 1316");
   await text(s, "1 z 305 osôb");
   await s.locator(".osoba").first().click();
   await text(s, "Karel IV. Lucemburský");
-  assert.equal(await s.getByRole("button", { name: /^\+ (Otec|Matka)$/ }).count(), 0, "má oboch rodičov");
+  await tuk(s, "Pridať");
+  assert.equal(await s.getByRole("button", { name: /^(Otec|Matka)$/ }).count(), 0, "má oboch rodičov");
+  await foto("koho-pridat");
+  await tuk(s, "Zrušiť");
   await foto("karta");
 
   // úprava: poznámka a povolanie, ostatné ostane
@@ -96,7 +106,8 @@ async function telefon() {
   assert.equal((await volaj("karta", { id: 161 })).ok.names.length, karol.ok.names.length);
 
   // dieťa: výber druhého rodiča, predvyplnené priezvisko podľa pohlavia
-  await tuk(s, "+ Dieťa");
+  await tuk(s, "Pridať");
+  await tuk(s, "Dieťa");
   await text(s, "Kto je druhý rodič?");
   await foto("druhy-rodic");
   await s.locator(".moznosti button").first().click();
@@ -110,7 +121,8 @@ async function telefon() {
   await text(s, /^Vrátené/);
 
   // zlý dátum upozorní, nová osoba bez mena sa neuloží
-  await tuk(s, "+ Partner");
+  await tuk(s, "Pridať");
+  await tuk(s, "Partner");
   await s.getByLabel("Dátum", { exact: true }).first().fill("31.2.1350");
   await s.getByLabel("Dátum", { exact: true }).first().blur();
   await s.locator(".rada:not(:empty)").first().waitFor();
@@ -159,7 +171,8 @@ async function telefon() {
   await text(s, "Karel IV. Lucemburský");
 
   // nahradenie súborom „z počítača“: mobil má medzitým osobu navyše
-  await tuk(s, "+ Partner");
+  await tuk(s, "Pridať");
+  await tuk(s, "Partner");
   await s.getByLabel("Meno", { exact: true }).fill("Mobilná");
   await tuk(s, "Uložiť");
   await s.locator("#karta .oddiel").getByText("Mobilná").first().waitFor();
@@ -194,6 +207,7 @@ async function telefon() {
   await tuk(s, "Nechať oba");
   await s.goBack();
   await s.locator(".strom").nth(1).waitFor();
+  await s.waitForTimeout(1300);
   await foto("uvod");
   await s.getByRole("button", { name: "Odstrániť Karel IV." }).first().click();
   await foto("odstranenie");
@@ -219,11 +233,15 @@ async function tablet() {
   // osoba bez rodičov dostane otca
   await s.fill("#hladaj", "babenberska ida");
   await s.locator("#osoby .osoba").first().click();
-  await tuk(s, "+ Otec");
+  await s.waitForFunction(() => document.querySelector("#karta .hlavicka h1")?.textContent.startsWith("Ida"));
+  await tuk(s, "Pridať");
+  await tuk(s, "Otec");
   await s.getByLabel("Meno", { exact: true }).fill("Skúšobný otec");
   await tuk(s, "Uložiť");
   await s.locator("#karta").getByText("Skúšobný otec").waitFor();
-  await s.getByRole("button", { name: "+ Matka" }).waitFor();
+  await tuk(s, "Pridať");
+  await s.getByRole("button", { name: "Matka", exact: true }).waitFor();
+  await tuk(s, "Zrušiť");
   await text(s, "1 z 306 osôb");
   await s.locator("#ponuka").click();
   await s.getByRole("button", { name: /^Krok späť/ }).click();

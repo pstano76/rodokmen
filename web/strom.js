@@ -64,7 +64,7 @@ function zoradCesty(cesty) {
 
 /** Rozmiestni potomkov. Osoba s partnermi je v spoločnom ráme, čiara k deťom vedie spod druhého rodiča. */
 function rozmiestniPotomkov(koren) {
-  const RAM = 5, POD = 48, ODSTUP = 12;
+  const RAM = 5, POD = 62, ODSTUP = 12;
   const boxy = [], ciary = [], ramy = [];
   let vysky = 0;
   const vnutro = (n) => (1 + n.partneri.length) * (BOX.w + BOX.medzera) - BOX.medzera;
@@ -185,7 +185,7 @@ async function ukazStrom(id, smer) {
     } else otvorStrom(ciel, smer);
   };
   const kresba = svg("svg", { width: w, height: h },
-    ...ramy.map((r) => svg("rect", { class: "ram", x: r.x, y: r.y, width: r.w, height: r.h, rx: 15 })),
+    ...ramy.map((r) => svg("rect", { class: "ram", x: r.x, y: r.y, width: r.w, height: r.h, rx: 4 })),
     ...ciary.map((d) => svg("path", { d })));
   const obsah = p("div", { class: "predkovia", style: `width:${w}px;height:${h}px` }, kresba, boxy.map((b) => boxOsoby(b, smer, tuk)));
   const plocha = p("div", { class: "platno" }, obsah);

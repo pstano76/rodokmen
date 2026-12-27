@@ -112,7 +112,7 @@ async function uvod() {
   $("rodokmen").hidden = true;
   $("uvod").hidden = false;
   $("uvod").replaceChildren(
-    p("h1", {}, "Rodokmeň"),
+    p("div", { class: "platno-uvod" }, p("h1", {}, "Rodokmeň"), p("div", { class: "vysivka" })),
     stromy.length
       ? p("div", { class: "stromy" }, stromy.map((s) =>
           p("div", { class: "strom" },
@@ -301,6 +301,7 @@ function hladaj(ostan) {
   const bolo = ostan === true ? vykreslene : 0;
   const slova = bezDiakritiky($("hladaj").value).split(/\s+/).filter(Boolean);
   ukazane = osoby.filter((o) => slova.every((s) => o.kluc.includes(s)));
+  nakresliAbecedu(slova.length === 0);
   $("pocet").textContent = slova.length ? `${ukazane.length} z ${pocetOsob(osoby.length)}` : pocetOsob(osoby.length);
   vykreslene = 0;
   $("osoby").replaceChildren();
@@ -325,6 +326,21 @@ function dokresli() {
   }
   $("osoby").append(kus);
   vykreslene += dalsie.length;
+}
+
+/** Písmená vpravo na rýchly skok. Pri hľadaní a v malom rodokmeni by len zavadzali. */
+function nakresliAbecedu(ano) {
+  const pismena = ano && osoby.length > 40 ? [...new Set(osoby.map(pismeno))].filter((x) => x.length === 1) : [];
+  $("abeceda").hidden = pismena.length < 6;
+  $("abeceda").replaceChildren(...pismena.map((x) => p("span", {}, x)));
+}
+
+function skocNaPismeno(x) {
+  const najdi = () => [...$("osoby").querySelectorAll(".pismeno")].find((e) => e.textContent === x);
+  while (!najdi() && vykreslene < ukazane.length) dokresli();
+  const e = najdi();
+  // nadpis je prilepený hore, jeho polohu prezradí až prvá osoba pod ním
+  if (e) $("osoby").scrollTop = e.nextElementSibling.offsetTop - e.offsetHeight;
 }
 
 /** Nová obrazovka v histórii; `hlbka` vie, koľko krokov je späť na úvod. */
@@ -397,6 +413,15 @@ function pribuzny(o, vztah) {
       (vztah || roky(o)) && p("small", {}, [vztah, roky(o)].filter(Boolean).join("  "))));
 }
 
+/** Koho k osobe pridať. Rodič sa ponúka, len kým niektorý chýba. */
+async function koho(k) {
+  const rodic = chybajuciRodic(k);
+  const ponuka = [
+    ...(rodic ? [["rodic", rodic.sex === "Male" ? "Otec" : "Matka"]] : []), ["partner", "Partner"], ["dieta", "Dieťa"]];
+  const v = await vyberMoznost("Koho pridať?", ponuka.map(([, text]) => text));
+  if (v !== null) await pridajPribuzneho(k, ponuka[v][0]);
+}
+
 function obsahKarty(k) {
   const o = k.person;
   const hlavne = k.names.find((m) => m.kind === "Primary") ?? k.names[0];
@@ -407,7 +432,6 @@ function obsahKarty(k) {
     return a.label ?? POPISY.attributes[a.kind] ?? (n ? `Vlastný údaj ${n[1]}` : a.kind);
   };
   const skupina = (nadpis, ludia) => (ludia.length ? [p("h3", {}, nadpis), ...ludia.map((x) => pribuzny(x))] : []);
-  const rodic = chybajuciRodic(k);
   return [
     p("div", { class: "hlavicka" },
       o.portrait && p("button", { class: "portret-tlacidlo", "aria-label": "Portrét", klik: () => ponukaPortretu(k) },
@@ -421,9 +445,7 @@ function obsahKarty(k) {
       : p("div", { class: "akcie" },
           p("button", { class: "tlacidlo", klik: () => otvorStrom(k.person.id) }, "Strom"),
           p("button", { class: "tlacidlo", klik: () => upravOsobu(k) }, "Upraviť"),
-          rodic && p("button", { class: "tlacidlo", klik: () => pridajPribuzneho(k, "rodic") }, rodic.sex === "Male" ? "+ Otec" : "+ Matka"),
-          p("button", { class: "tlacidlo", klik: () => pridajPribuzneho(k, "partner") }, "+ Partner"),
-          p("button", { class: "tlacidlo", klik: () => pridajPribuzneho(k, "dieta") }, "+ Dieťa")),
+          p("button", { class: "tlacidlo", klik: () => koho(k) }, "Pridať")),
     ...k.parents.map((r) => oddiel(POPISY.relations[r.relation] || "Rodičia a súrodenci",
       r.father && pribuzny(r.father, "otec"), r.mother && pribuzny(r.mother, "matka"),
       skupina("Súrodenci", r.siblings),
@@ -551,6 +573,14 @@ $("ponuka").addEventListener("click", async () => {
   if (pisalo) obnovKartu();
   ponuka();
 });
+for (const druh of ["pointerdown", "pointermove"]) {
+  $("abeceda").addEventListener(druh, (e) => {
+    if (druh === "pointerdown") $("abeceda").setPointerCapture(e.pointerId);
+    else if (!$("abeceda").hasPointerCapture(e.pointerId)) return;
+    const znak = [...$("abeceda").children].find((x) => e.clientY < x.getBoundingClientRect().bottom) ?? $("abeceda").lastElementChild;
+    skocNaPismeno(znak.textContent);
+  });
+}
 $("domov").addEventListener("click", async () => {
   if (await smiemOdist()) history.go(-(history.state?.hlbka ?? 1));
 });
