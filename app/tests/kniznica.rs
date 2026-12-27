@@ -178,3 +178,72 @@ fn zapis_a_zaloha_s_heslom() {
     assert_eq!(k.obnov(&zaloha).unwrap().osoby.len(), 3);
     std::fs::remove_dir_all(p).unwrap();
 }
+
+#[test]
+fn zmaze_osobu_a_vrati_ju() {
+    let p = priecinok("mazanie");
+    let mut k = Kniznica::nova(p.clone()).unwrap();
+    k.odloz(&rodz(None)).unwrap();
+    let o = k.preved(None).unwrap();
+    let id = |m: &str| o.osoby.iter().find(|x| x.given == m).unwrap().id;
+    let (jan, peter) = (id("Ján"), id("Peter"));
+    let pred = k.karta(jan).unwrap();
+    assert_eq!(k.zmaz_osobu(jan).unwrap().osoby.len(), 2);
+    let rodicia = &k.karta(peter).unwrap().parents[0];
+    assert!(rodicia.father.is_none() && rodicia.mother.is_some());
+    assert_eq!(k.krok(true).unwrap().osoby.len(), 3);
+    assert_eq!(k.karta(jan).unwrap(), pred, "Späť vráti osobu so všetkým");
+    std::fs::remove_dir_all(p).unwrap();
+}
+
+#[test]
+fn nahradi_novsim_suborom() {
+    let p = priecinok("nahradenie");
+    let mut k = Kniznica::nova(p.clone()).unwrap();
+    k.odloz(&rodz(None)).unwrap();
+    let o = k.preved(None).unwrap();
+    let id = |m: &str| o.osoby.iter().find(|x| x.given == m).unwrap().id;
+    // „počítač“: Mária zmazaná, Eva pridaná, Jánovi zmenené narodenie
+    k.zmaz_osobu(id("Mária")).unwrap();
+    k.pridaj_pribuzneho(id("Peter"), Relative::Partner, &nova("Eva", Sex::Female), false).unwrap();
+    let z_pocitaca = k.subor().unwrap().2;
+    k.krok(true).unwrap();
+    k.krok(true).unwrap();
+    // zmena, ktorá je len v mobile
+    k.pridaj_pribuzneho(id("Ján"), Relative::Child { family: None }, &nova("Mobilný", Sex::Male), false).unwrap();
+
+    k.odloz(&z_pocitaca).unwrap();
+    let novy = k.preved(None).unwrap().strom.id;
+    assert_eq!(novy, 2);
+    let r = k.porovnaj(1, None).unwrap();
+    assert_eq!(r.chybaju.len(), 2, "{r:?}");
+    assert!(r.chybaju.contains(&"Mobilný Skúšobný".to_string()));
+    assert_eq!((r.pribudli, r.zmenene), (1, 0));
+    assert!(k.porovnaj(novy, None).is_err(), "sám so sebou nie");
+
+    let o = k.nahrad(1, None).unwrap();
+    assert_eq!((o.strom.id, o.osoby.len(), o.strom.neulozene), (1, 3, false));
+    assert_eq!(k.stromy().len(), 1);
+    // starší stav je v zálohe aj s obrázkom
+    let z = k.zalohy().unwrap().into_iter().find(|z| z.label == "pred nahradením").unwrap();
+    let o = k.obnov(&z.path).unwrap();
+    assert!(o.osoby.iter().any(|x| x.given == "Mobilný") && o.osoby.len() == 4);
+    std::fs::remove_dir_all(p).unwrap();
+}
+
+#[test]
+fn nahradenie_s_heslom() {
+    let p = priecinok("nahradenie-heslo");
+    let mut k = Kniznica::nova(p.clone()).unwrap();
+    k.odloz(&rodz(Some("staré"))).unwrap();
+    k.preved(Some("staré")).unwrap();
+    k.odloz(&rodz(None)).unwrap();
+    k.preved(None).unwrap();
+    assert_eq!(k.porovnaj(1, None).unwrap_err(), Chyba::HesloTreba);
+    assert_eq!(k.nahrad(1, Some("zlé")).unwrap_err(), Chyba::HesloZle);
+    assert_eq!(k.stromy().len(), 2, "pri zlom hesle sa nič nestane");
+    assert!(k.porovnaj(1, Some("staré")).unwrap().chybaju.is_empty());
+    assert!(!k.nahrad(1, Some("staré")).unwrap().strom.heslo);
+    assert_eq!(k.stromy().len(), 1);
+    std::fs::remove_dir_all(p).unwrap();
+}

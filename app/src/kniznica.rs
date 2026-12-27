@@ -85,6 +85,16 @@ pub struct Zmeneny {
     pub historia: HistoryState,
 }
 
+/// Čím sa novší súbor líši od rodokmeňa, ktorý má nahradiť.
+#[derive(Debug, Serialize, PartialEq)]
+pub struct Rozdiel {
+    /// Osoby, ktoré v novom súbore nie sú. Nahradením by z aplikácie zmizli.
+    pub chybaju: Vec<String>,
+    pub pribudli: usize,
+    /// Osoby s iným menom, narodením alebo úmrtím.
+    pub zmenene: usize,
+}
+
 struct Praca {
     id: u32,
     store: Store,
@@ -100,6 +110,9 @@ pub struct Kniznica {
 /// Koľko záloh ostáva: posledných a k tomu po jednej z každého dňa.
 const ZALOH_POSLEDNYCH: usize = 10;
 const ZALOH_DENNYCH: usize = 30;
+/// Stavy odložené pred nahradením; jadro ich samo nemaže.
+const ZALOH_NAHRADENI: usize = 5;
+const PRED_NAHRADENIM: &str = "pred nahradením";
 
 const CAKA: &str = "caka-na-prevod";
 
@@ -380,6 +393,10 @@ impl Kniznica {
         })
     }
 
+    pub fn zmaz_osobu(&mut self, id: i64) -> Result<Zmeneny, Chyba> {
+        self.zmen(|s| s.delete_person(id).map(|()| None))
+    }
+
     pub fn uprav_zvazok(
         &mut self,
         rodina: i64,
@@ -454,6 +471,82 @@ impl Kniznica {
         vysledok?;
         self.prepis_strom(id, Some(true))?;
         Ok(o)
+    }
+
+    /// Starý rodokmeň otvorený popri novom. Novším je vždy ten práve otvorený.
+    fn stary(&self, id: u32, heslo: Option<&str>) -> Result<(Store, Option<String>), Chyba> {
+        let novy = self.store()?;
+        if self.otvoreny.as_ref().is_some_and(|p| p.id == id) || !self.cesta(id).exists() {
+            return Err(Chyba::Ina("Rodokmeň, ktorý sa má nahradiť, sa nenašiel.".into()));
+        }
+        let heslo = heslo.or(novy.password()).map(str::to_string);
+        let stary = Store::open_with_password(self.cesta(id), heslo.as_deref())?;
+        Ok((stary, heslo))
+    }
+
+    pub fn porovnaj(&self, stary: u32, heslo: Option<&str>) -> Result<Rozdiel, Chyba> {
+        let stare = self.stary(stary, heslo)?.0.person_summaries()?;
+        let nove = self.store()?.person_summaries()?;
+        let podla_cisla: BTreeMap<i64, &PersonSummary> = nove.iter().map(|o| (o.id, o)).collect();
+        let mut rozdiel = Rozdiel {
+            chybaju: Vec::new(),
+            pribudli: 0,
+            zmenene: 0,
+        };
+        let mut najdene = 0;
+        for s in &stare {
+            let meno = |o: &PersonSummary| (o.given.clone(), o.surname.clone());
+            let zivot = |o: &PersonSummary| (o.birth.clone(), o.death.clone());
+            match podla_cisla.get(&s.id) {
+                // rovnaké číslo, ale iné meno aj iné dátumy: niekto celkom iný
+                Some(n) if meno(n) == meno(s) || zivot(n) == zivot(s) => {
+                    najdene += 1;
+                    if meno(n) != meno(s) || zivot(n) != zivot(s) {
+                        rozdiel.zmenene += 1;
+                    }
+                }
+                _ => rozdiel.chybaju.push(
+                    match format!("{} {}", s.given, s.surname).trim() {
+                        "" => "Bez mena".to_string(),
+                        m => m.to_string(),
+                    },
+                ),
+            }
+        }
+        rozdiel.pribudli = nove.len() - najdene;
+        Ok(rozdiel)
+    }
+
+    /// Práve otvorený (novší) rodokmeň zaujme miesto staršieho. Starší stav sa najprv
+    /// odloží medzi zálohy; ak sa to nepodarí, nič sa nezmení.
+    pub fn nahrad(&mut self, stary: u32, heslo: Option<&str>) -> Result<Otvoreny, Chyba> {
+        // otvorenie dokončí aj prípadný prerušený zápis, súbor je potom celý
+        let (store, heslo_stareho) = self.stary(stary, heslo)?;
+        drop(store);
+        let zalohy = self.zalohy_stromu(stary);
+        zalohy
+            .set_aside(&self.cesta(stary), heslo_stareho.as_deref(), PRED_NAHRADENIM)
+            .map_err(|e| Chyba::Ina(format!("Nič sa nenahradilo, lebo zlyhala záloha: {e}")))?;
+        for z in zalohy
+            .list()
+            .iter()
+            .filter(|z| z.label == PRED_NAHRADENIM)
+            .skip(ZALOH_NAHRADENI)
+        {
+            let _ = std::fs::remove_file(&z.path);
+        }
+        let praca = self.otvoreny.take().expect("otvorený rodokmeň");
+        let (novy, heslo) = (praca.id, praca.store.password().map(str::to_string));
+        drop(praca);
+        // premenovanie je jeden krok: na mieste je vždy buď celý starý, alebo celý nový súbor
+        std::fs::rename(self.cesta(novy), self.cesta(stary))?;
+        let mut zoznam = self.nacitaj_zoznam();
+        if let Some(mut s) = zoznam.remove(&novy) {
+            s.id = stary;
+            zoznam.insert(stary, s);
+        }
+        self.uloz_zoznam(&zoznam)?;
+        self.otvor(stary, heslo.as_deref())
     }
 
     /// Odstráni kópiu z aplikácie aj s jej zálohami. Súbory mimo aplikácie ostávajú.

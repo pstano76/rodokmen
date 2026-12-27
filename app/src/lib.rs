@@ -7,7 +7,7 @@ use std::sync::Mutex;
 
 use atavia_core::safety::BackupInfo;
 use atavia_core::{EventData, HistoryState, PersonData, Relative, RelativeSource};
-use kniznica::{Chyba, Kniznica, Otvoreny, Strom, Zmeneny};
+use kniznica::{Chyba, Kniznica, Otvoreny, Rozdiel, Strom, Zmeneny};
 use tauri::http::{Response, StatusCode};
 use tauri::{Manager, State};
 use tauri_plugin_dialog::DialogExt;
@@ -95,6 +95,21 @@ fn pridaj_pribuzneho(
     len_jemu: bool,
 ) -> Result<Zmeneny, Chyba> {
     zamkni(&stav).pridaj_pribuzneho(osoba, vztah, &zdroj, len_jemu)
+}
+
+#[tauri::command(async)]
+fn zmaz_osobu(stav: Stav, id: i64) -> Result<Zmeneny, Chyba> {
+    zamkni(&stav).zmaz_osobu(id)
+}
+
+#[tauri::command(async)]
+fn porovnaj(stav: Stav, stary: u32, heslo: Option<String>) -> Result<Rozdiel, Chyba> {
+    zamkni(&stav).porovnaj(stary, heslo.as_deref())
+}
+
+#[tauri::command(async)]
+fn nahrad(stav: Stav, stary: u32, heslo: Option<String>) -> Result<Otvoreny, Chyba> {
+    zamkni(&stav).nahrad(stary, heslo.as_deref())
 }
 
 #[tauri::command(async)]
@@ -210,6 +225,9 @@ pub fn run() {
             uprav_osobu,
             pridaj_pribuzneho,
             uprav_zvazok,
+            zmaz_osobu,
+            porovnaj,
+            nahrad,
             historia,
             krok,
             uloz_subor,

@@ -57,7 +57,7 @@ button { cursor: pointer; }
 .Male { background: var(--muz); } .Female { background: var(--zena); border-radius: 2px; transform: rotate(45deg); }
 .portret { width: 44px; height: 44px; flex: none; border-radius: 50%; object-fit: cover; object-position: 50% 20%; }
 
-.karta { padding: 0 calc(16px + var(--vpravo)) calc(32px + var(--dole)) calc(16px + var(--vlavo)); }
+.karta { padding: 0 calc(16px + var(--vpravo)) calc(104px + var(--dole)) calc(16px + var(--vlavo)); }
 .karta > .lista { position: sticky; top: 0; z-index: 1; padding-top: calc(4px + var(--hore)); background: var(--papier); }
 .hlavicka { display: flex; gap: 16px; align-items: center; margin: 8px 0 20px; }
 .hlavicka img { width: 96px; max-height: 132px; border-radius: 12px; object-fit: cover; flex: none; }
@@ -94,6 +94,8 @@ dialog .chyba { color: #b3261e; margin-top: 8px; }
 .akcie { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
 .akcie .tlacidlo { padding: 10px 16px; }
 .odkaz { display: block; width: 100%; min-height: 48px; padding: 8px 16px; border: 0; background: none; color: var(--hlavna); font-weight: 600; text-align: left; }
+.nebezpecne { color: #b3261e; margin-top: 8px; }
+@media (prefers-color-scheme: dark) { .nebezpecne { color: #ffb4ab; } }
 .moznosti { display: grid; gap: 10px; margin-top: 14px; max-height: 65vh; overflow-y: auto; }
 .moznosti .tlacidlo { text-align: left; }
 .moznosti small { display: block; font-weight: 400; color: var(--tlmeny); }

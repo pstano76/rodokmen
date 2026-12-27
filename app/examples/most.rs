@@ -26,7 +26,11 @@ fn main() {
         }
         let r = match v["prikaz"].as_str().unwrap() {
             "stromy" => json!({ "ok": k.stromy() }),
-            "vyber_subor" => von(k.odloz(&std::fs::read(&a[2]).unwrap()).map(|()| true)),
+            "vyber_subor" => {
+                // po prvom uložení sa otvára práve uložený súbor, ako keby prišiel z počítača
+                let zdroj = if std::path::Path::new(&a[3]).exists() { &a[3] } else { &a[2] };
+                von(k.odloz(&std::fs::read(zdroj).unwrap()).map(|()| true))
+            },
             "preved" => von(k.preved(heslo)),
             "zahod_odlozeny" => json!({ "ok": k.zahod_odlozeny() }),
             "otvor" => von(k.otvor(cislo("id") as u32, heslo)),
@@ -41,6 +45,9 @@ fn main() {
             "uprav_zvazok" => von(k.uprav_zvazok(
                 cislo("rodina"), u["druh"].as_str().unwrap(), &z::<Vec<_>>(&u["udalosti"]),
             )),
+            "zmaz_osobu" => von(k.zmaz_osobu(cislo("id"))),
+            "porovnaj" => von(k.porovnaj(cislo("stary") as u32, heslo)),
+            "nahrad" => von(k.nahrad(cislo("stary") as u32, heslo)),
             "historia" => von(k.historia()),
             "krok" => von(k.krok(z(&u["spat"]))),
             "uloz_subor" => von(k.subor().and_then(|(id, _, obsah)| {

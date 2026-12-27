@@ -80,10 +80,13 @@ function ozvena(text, spat = true) {
   ozvenaCas = setTimeout(() => { $("ozvena").hidden = true; }, 8000);
 }
 
-const ohlas = (e) => okno({ nadpis: "Nepodarilo sa", text: e?.text ?? String(e) });
+const ohlas = (e) => okno({
+  nadpis: "Nepodarilo sa",
+  text: e?.druh === "HesloZle" || e?.druh === "HesloTreba" ? "Heslo k tomuto súboru alebo zálohe nesedí." : e?.text ?? String(e),
+});
 
 /** Zavolá príkaz a pri zaheslovanom rodokmeni si pýta heslo, kým nesedí alebo sa nezruší. */
-async function sHeslom(prikaz, udaje, text) {
+async function sHeslom(prikaz, udaje, text, nadpis = "Rodokmeň má heslo") {
   let heslo = null, chyba = null;
   for (;;) {
     praca(text);
@@ -95,7 +98,7 @@ async function sHeslom(prikaz, udaje, text) {
     } finally {
       praca();
     }
-    heslo = await okno({ nadpis: "Rodokmeň má heslo", pole: "Heslo", chyba, ano: "Otvoriť", nie: "Zrušiť" });
+    heslo = await okno({ nadpis, pole: "Heslo", chyba, ano: "Otvoriť", nie: "Zrušiť" });
     if (heslo === null) return null;
   }
 }
@@ -151,7 +154,82 @@ async function vyber() {
     const o = await sHeslom("preved", {}, "Prevádzam rodokmeň…");
     if (!o) return void invoke("zahod_odlozeny");
     ukazRodokmen(o);
+    const starsi = (await invoke("stromy")).filter((s) => s.id !== o.strom.id && s.nazov === o.strom.nazov).at(-1);
+    if (starsi) await ponukniNahradenie(starsi, o.strom, true);
     if (o.upozornenia.length) await okno({ nadpis: "Prevod má upozornenia", text: o.upozornenia.join("\n") });
+  } catch (e) {
+    praca();
+    await ohlas(e);
+  }
+}
+
+/** Otázka, či práve otvorený novší rodokmeň nahradí starší. `true` = nahradil. */
+async function ponukniNahradenie(starsi, novy, mozuOstatOba) {
+  let heslo = null;
+  let r;
+  for (let chyba = null; ;) {
+    try {
+      r = await invoke("porovnaj", { stary: starsi.id, heslo });
+      break;
+    } catch (e) {
+      if (e?.druh !== "HesloTreba" && e?.druh !== "HesloZle") throw e;
+      heslo = await okno({ nadpis: "Heslo staršieho rodokmeňa", pole: "Heslo", chyba, ano: "Porovnať", nie: "Zrušiť" });
+      if (heslo === null) return false;
+      chyba = "Heslo nesedí. Skús to znova.";
+    }
+  }
+  const mena = r.chybaju.slice(0, 8).join(", ") + (r.chybaju.length > 8 ? " a ďalší" : "");
+  const ano = await okno({
+    nadpis: mozuOstatOba ? `Nahradiť starší ${starsi.nazov}?` : "Nahradiť týmto súborom?",
+    text: [
+      `V novom súbore: ${pocetOsob(novy.osob)}. V staršom: ${pocetOsob(starsi.osob)}.`,
+      `Pribudlo: ${r.pribudli}. Iné meno alebo dátum: ${r.zmenene}. Chýba: ${r.chybaju.length}.`,
+      r.chybaju.length && `V novom súbore nie sú: ${mena}.`,
+      starsi.neulozene && "Pozor: v staršom sú zmeny, ktoré si neuložil do súboru. V novom nemusia byť.",
+      "Starší stav ostane medzi zálohami.",
+    ].filter(Boolean).join("\n\n"),
+    ano: "Nahradiť", nie: mozuOstatOba ? "Nechať oba" : "Zrušiť",
+  });
+  if (!ano) return false;
+  praca("Nahrádzam…");
+  try {
+    const o = await invoke("nahrad", { stary: starsi.id, heslo });
+    prevezmi(o);
+    otvorena = null;
+    if (history.state?.stav === "osoba") history.back();
+    ozvena("Rodokmeň je nahradený novším", false);
+    return true;
+  } finally {
+    praca();
+  }
+}
+
+/** Z ponuky otvoreného rodokmeňa: vybrať novší súbor a nahradiť ho. */
+async function nahradSuborom() {
+  const starsi = strom;
+  let novy = null;
+  try {
+    praca("Čítam súbor…");
+    const vybraty = await invoke("vyber_subor");
+    praca();
+    if (!vybraty) return;
+    const o = await sHeslom("preved", {}, "Prevádzam rodokmeň…", "Nový súbor má heslo");
+    if (!o) return void invoke("zahod_odlozeny");
+    novy = o.strom;
+    if (await ponukniNahradenie(starsi, novy, false)) return;
+  } catch (e) {
+    praca();
+    await ohlas(e);
+  }
+  if (!novy) return;
+  // rozmyslel si to alebo to zlyhalo: nový preč, späť k pôvodnému
+  try {
+    praca("Vraciam pôvodný rodokmeň…");
+    if ((await invoke("stromy")).some((s) => s.id === novy.id)) await invoke("odstran", { id: novy.id });
+    const o = await sHeslom("otvor", { id: starsi.id }, "Otváram…");
+    if (!o) return void history.go(-(history.state?.hlbka ?? 1));
+    prevezmi(o);
+    obnovKartu();
   } catch (e) {
     praca();
     await ohlas(e);
@@ -358,6 +436,7 @@ function obsahKarty(k) {
     oddiel("Ďalšie údaje", zoznamUdajov(k.attributes.map((a) => udaj(vlastny(a), a.value)))),
     oddiel("Poznámky", k.notes.map((n) => p("p", { class: "udaj" }, n.kind === "registry" ? `Matriky: ${n.text}` : n.text))),
     fotky > 0 && p("p", { class: "tlmeny" }, `${tvar(fotky, "fotka alebo dokument", "fotky alebo dokumenty", "fotiek alebo dokumentov")}. Zobrazenie pribudne v ďalšej verzii.`),
+    !k.locked && osoby.length > 1 && p("button", { class: "odkaz nebezpecne", klik: () => zmazOsobu(k) }, "Odstrániť osobu"),
   ].filter(Boolean);
 }
 
@@ -374,6 +453,23 @@ function obnovKartu() {
   if (otvorena === null) return;
   if (osoby.some((o) => o.id === otvorena)) ukazOsobu(otvorena);
   else history.back();
+}
+
+async function zmazOsobu(k) {
+  const ano = await okno({
+    nadpis: `Odstrániť: ${k.person.name || "bez mena"}?`,
+    text: "Z rodokmeňa zmizne táto osoba a jej väzby. Rodičia, partneri a deti ostanú. Vrátiť sa to dá krokom späť, kým rodokmeň nezavrieš, potom zo zálohy.",
+    ano: "Odstrániť", nie: "Ponechať",
+  });
+  if (!ano) return;
+  try {
+    const z = await invoke("zmaz_osobu", { id: k.person.id });
+    prevezmi(z);
+    ozvena(z.historia.undo);
+    history.back(); // na predošlú osobu alebo na zoznam
+  } catch (e) {
+    await ohlas(e);
+  }
 }
 
 async function krok(spat) {
@@ -395,10 +491,12 @@ async function ponuka() {
     { text: "Znova", popis: historia.redo ?? "Nie je čo zopakovať", vypnute: !historia.redo },
     { text: "Uložiť súbor", popis: strom.neulozene ? "Pre počítač alebo ako záloha. Máš neuložené zmeny." : "Pre počítač alebo ako záloha" },
     { text: "Zálohy", popis: "Vrátiť starší stav" },
+    { text: "Nahradiť novším súborom", popis: "Napríklad po úpravách v počítači" },
   ]);
   if (v === 0 || v === 1) await krok(v === 0);
   else if (v === 2) await ulozSubor();
   else if (v === 3) await zalohy();
+  else if (v === 4) await nahradSuborom();
 }
 
 async function ulozSubor() {
@@ -423,7 +521,7 @@ async function zalohy() {
       return;
     }
     const v = await vyberMoznost("Ku ktorej zálohe sa vrátiť?", vsetky.map((z) => ({
-      text: kedy(new Date(`${z.created.replace(" ", "T")}Z`)), popis: z.before_restore ? "stav pred obnovením" : "" })));
+      text: kedy(new Date(`${z.created.replace(" ", "T")}Z`)), popis: z.label && `stav ${z.label}` })));
     if (v === null) return;
     const ano = await okno({ nadpis: "Vrátiť sa k tejto zálohe?", text: "Dnešný stav sa odloží medzi zálohy, takže sa k nemu dá vrátiť.", ano: "Obnoviť", nie: "Zrušiť" });
     if (!ano) return;
@@ -473,7 +571,10 @@ addEventListener("popstate", (e) => {
     }
   }
   if (s?.stav === "formular") history.back(); // už zavretý formulár
-  else if (s?.stav === "osoba") ukazOsobu(s.id);
+  else if (s?.stav === "osoba") {
+    if (osoby.some((o) => o.id === s.id)) ukazOsobu(s.id);
+    else history.back(); // medzitým odstránená
+  }
   else if (s?.stav === "zoznam") {
     ziadost++;
     otvorena = null;

@@ -148,13 +148,54 @@ async function telefon() {
   await text(s, "Rodokmeň je obnovený zo zálohy");
   await s.waitForFunction(() => !document.querySelector("#karta").textContent.includes("1.5.1370"));
 
+  // odstránenie osoby a krok späť
+  await tuk(s, "Odstrániť osobu");
+  await foto("odstranit-osobu");
+  await tuk(s, "Odstrániť");
+  await text(s, "304 osôb");
+  await s.locator("#ozvena button").click();
+  await text(s, "305 osôb");
+  await s.locator("#osoby .osoba").first().click();
+  await text(s, "Karel IV. Lucemburský");
+
+  // nahradenie súborom „z počítača“: mobil má medzitým osobu navyše
+  await tuk(s, "+ Partner");
+  await s.getByLabel("Meno", { exact: true }).fill("Mobilná");
+  await tuk(s, "Uložiť");
+  await s.locator("#karta .oddiel").getByText("Mobilná").first().waitFor();
+  const nahrad = async () => {
+    await s.locator("#karta").getByRole("button", { name: "Ponuka" }).click();
+    await s.getByRole("button", { name: /^Nahradiť novším súborom/ }).click();
+    await text(s, "V novom súbore nie sú: Mobilná.");
+  };
+  await nahrad();
+  await foto("nahradit");
+  await tuk(s, "Zrušiť");
+  await s.locator("#karta .oddiel").getByText("Mobilná").first().waitFor();
+  for (let i = 0; i < 50 && (await volaj("stromy")).ok.length > 1; i++) await s.waitForTimeout(50);
+  await s.locator("#praca").waitFor({ state: "hidden" });
+  assert.deepEqual((await volaj("stromy")).ok.map((x) => [x.id, x.osob]), [[1, 306]]);
+  await nahrad();
+  await tuk(s, "Nahradiť");
+  await text(s, "Rodokmeň je nahradený novším");
+  await text(s, "1 z 305 osôb");
+  assert.deepEqual((await volaj("stromy")).ok.map((x) => [x.id, x.osob, x.neulozene]), [[1, 305, false]]);
+  await s.locator("#osoby .osoba").first().click();
+  await text(s, "1.5.1370"); // zmena, ktorá je v súbore
+
   // gestá Späť až na úvod
   await s.goBack();
   await text(s, "1 z 305 osôb");
   await s.goBack();
-  await text(s, "Zmeny sú zatiaľ len v tomto zariadení");
+  // ten istý súbor cez úvod: ponúkne nahradenie, dajú sa nechať oba
+  await tuk(s, "Otvoriť súbor");
+  await text(s, "Nahradiť starší Karel IV.?");
+  await foto("nahradit-uvod");
+  await tuk(s, "Nechať oba");
+  await s.goBack();
+  await s.locator(".strom").nth(1).waitFor();
   await foto("uvod");
-  await s.getByRole("button", { name: "Odstrániť Karel IV." }).click();
+  await s.getByRole("button", { name: "Odstrániť Karel IV." }).first().click();
   await foto("odstranenie");
   await tuk(s, "Ponechať");
   assert.deepEqual(chyby, []);
