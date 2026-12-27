@@ -1,8 +1,8 @@
 # ZASADY_VYVOJA.md
 
 Projekt: rodinný rodokmeň pre Android na základe programu Atavia 2
-Verzia dokumentu: 0.5 (27.12.2026)
-Stav: 0.1.0 overená na tablete, na telefóne čaká. 0.2.0 so zapisovaním je napísaná a odskúšaná v prehliadači, čaká na podpisový kľúč
+Verzia dokumentu: 0.6 (27.12.2026)
+Stav: 0.1.0 overená na tablete, na telefóne čaká. 0.2.0 so zapisovaním je vydaná s trvalým podpisom, čaká na skúšku v telefóne a tablete
 
 ## 1. Rozhodnutia
 
@@ -62,7 +62,7 @@ Stav: 0.1.0 overená na tablete, na telefóne čaká. 0.2.0 so zapisovaním je n
 |---|---|---|
 | E0 | Overenie prevodu a zápisu na vzorkách | Splnené 27.12.2026 |
 | E1 | Prvé APK: otvorí súbor, zoznam a hľadanie osôb, karta osoby | Karel IV: 305 osôb, Antika: 203 osôb priamo na telefóne. Splnené na tablete 27.12.2026, chýba telefón |
-| E2 | Zápis: úprava osoby, pridanie rodiča, partnera, dieťaťa, Späť, súbor pre počítač | Zmena z mobilu je viditeľná v počítači a naopak. Napísané, chýba skúška na zariadeniach |
+| E2 | Zápis: úprava osoby, pridanie rodiča, partnera, dieťaťa, Späť, súbor pre počítač | Zmena z mobilu je viditeľná v počítači a naopak. Vydané, chýba skúška na zariadeniach |
 | E3 | Fotky a fotenie dokumentov | Fotka z mobilu je pri osobe aj v počítači |
 | E4 | Strom na dotyk | Prechod medzi príbuznými ťuknutím |
 
@@ -114,6 +114,7 @@ Neoverené:
 
 ## 8. História dokumentu
 
+- 0.6 (27.12.2026): vydaná verzia 0.2.0 s trvalým podpisom, commit 8b904e0.
 - 0.5 (27.12.2026): zapisovanie vo verzii 0.2.0, pravidlá 9 až 11, podpis.
 - 0.4 (27.12.2026): prvé APK zostavené z commitu 08b5d73, dočasný podpis.
 - 0.3 (27.12.2026): rozhodnutia R8 a R9, podrobnejšie licenčné pravidlá.
