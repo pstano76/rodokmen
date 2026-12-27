@@ -1,8 +1,8 @@
 # ZASADY_VYVOJA.md
 
 Projekt: rodinný rodokmeň pre Android na základe programu Atavia 2
-Verzia dokumentu: 0.4 (27.12.2026)
-Stav: APK 0.1.0 je zostavené a zverejnené v Releases, čaká na skúšku v telefóne a tablete
+Verzia dokumentu: 0.5 (27.12.2026)
+Stav: 0.1.0 overená na tablete, na telefóne čaká. 0.2.0 so zapisovaním je napísaná a odskúšaná v prehliadači, čaká na podpisový kľúč
 
 ## 1. Rozhodnutia
 
@@ -36,6 +36,16 @@ Stav: APK 0.1.0 je zostavené a zverejnené v Releases, čaká na skúšku v tel
 7. Automatická záloha Androidu do cloudu je vypnutá, údaje ostávajú v zariadení.
 8. Pred verziou so zapisovaním musí existovať trvalý podpisový kľúč. Bez neho by aktualizácia vyžadovala odinštalovanie a tým stratu údajov v aplikácii.
 
+9. Každá zmena ide cez jadro Atavie. Pred prvou zmenou po otvorení vznikne záloha, a ak zlyhá, zmena sa nezapíše. Ostáva 10 posledných záloh a po jednej z 30 dní.
+10. Formulár posiela jadru celú osobu a mení len to, čo ukazuje. Nesmie potichu stratiť údaj, ktorý nezobrazuje.
+11. Aplikácia upozorňuje na zmeny, ktoré ešte nie sú uložené v súbore mimo nej, aj pred odstránením rodokmeňa.
+
+### Podpis
+
+- Trvalý kľúč je v súbore podpisovy-kluc.txt. Má ho vlastník projektu a je v GitHube ako tajomstvo PODPIS_KLUC. Do repozitára nepatrí.
+- Kto stratí kľúč, nevydá aktualizáciu. Kto ho získa, vie vydať falošnú.
+- Odtlačok správneho kľúča je v `podpis.sha256`, zostavenie ho kontroluje. Bez kľúča sa APK nezverejní.
+
 ## 4. Licencia
 
 - Atavia 2 je pod GPL-3.0-or-later. Náš program, ktorý z nej vychádza, bude pod rovnakou licenciou, a to aj po prechode na C, kým obsahuje jej jadro.
@@ -51,8 +61,8 @@ Stav: APK 0.1.0 je zostavené a zverejnené v Releases, čaká na skúšku v tel
 | Etapa | Obsah | Hotové, keď |
 |---|---|---|
 | E0 | Overenie prevodu a zápisu na vzorkách | Splnené 27.12.2026 |
-| E1 | Prvé APK: otvorí súbor, zoznam a hľadanie osôb, karta osoby | Karel IV: 305 osôb, Antika: 203 osôb priamo na telefóne. APK je zostavené, chýba skúška na zariadeniach |
-| E2 | Zápis: úprava osoby, pridanie rodiča, partnera, dieťaťa, Späť | Zmena z mobilu je viditeľná v počítači a naopak |
+| E1 | Prvé APK: otvorí súbor, zoznam a hľadanie osôb, karta osoby | Karel IV: 305 osôb, Antika: 203 osôb priamo na telefóne. Splnené na tablete 27.12.2026, chýba telefón |
+| E2 | Zápis: úprava osoby, pridanie rodiča, partnera, dieťaťa, Späť, súbor pre počítač | Zmena z mobilu je viditeľná v počítači a naopak. Napísané, chýba skúška na zariadeniach |
 | E3 | Fotky a fotenie dokumentov | Fotka z mobilu je pri osobe aj v počítači |
 | E4 | Strom na dotyk | Prechod medzi príbuznými ťuknutím |
 
@@ -88,14 +98,23 @@ Aplikácia 0.1.0, overené 27.12.2026 na Linuxe v rozmere telefónu a tabletu:
 - otvorenie vzorky Karel IV, hľadanie, karta, portréty, prepínanie osôb, Späť,
 - 3 vlastné skúšky na vymyslenej rodine: prevod a znovuotvorenie, heslo, poškodený a cudzí súbor.
 
+Aplikácia 0.2.0, overené 27.12.2026:
+- 5 skúšok na vymyslenej rodine vrátane záloh, hesla a uloženia súboru,
+- zápis všetkých 508 osôb oboch vzoriek bez zmeny: nestratil sa žiadny údaj. Jadro len odreže prázdne medzery na konci poznámok a označí prvé povolanie, bydlisko a podobne za hlavné,
+- celé zapisovanie preklikané v Chrome v rozmere telefónu a tabletu (`skusky/obrazovky.mjs`),
+- uložený súbor otvorili nástroje pôvodnej Atavie 2.1.26 bez chyby.
+
+Overené na tablete 27.12.2026 (vlastník projektu): verzia 0.1.0 otvorila obe vzorky.
+
 Neoverené:
-- beh na Androide vrátane výberu súboru a gesta Späť,
+- telefón, klávesnica, gesto Späť vo formulári a ukladanie súboru na Androide,
 - skutočná rodinná databáza a uložené zobrazenia stromov,
 - tablety a telefóny s 32-bitovým systémom, prvé APK je len pre 64-bitové,
 - rýchlosť na telefóne.
 
 ## 8. História dokumentu
 
+- 0.5 (27.12.2026): zapisovanie vo verzii 0.2.0, pravidlá 9 až 11, podpis.
 - 0.4 (27.12.2026): prvé APK zostavené z commitu 08b5d73, dočasný podpis.
 - 0.3 (27.12.2026): rozhodnutia R8 a R9, podrobnejšie licenčné pravidlá.
 - 0.2 (27.12.2026): rozhodnutia R4 až R7, pravidlá 6 až 8, stav aplikácie 0.1.0.

@@ -3,6 +3,7 @@
 use std::io::Write;
 use std::path::PathBuf;
 
+use atavia_core::{EventData, Name, NameKind, PersonData, Relative, RelativeSource, Sex};
 use rodokmen_lib::kniznica::{Chyba, Kniznica};
 
 const XML: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
@@ -99,5 +100,81 @@ fn cudzi_a_poskodeny_subor_nic_nenechaju() {
     }
     assert!(matches!(k.otvor(9, None), Err(Chyba::Ina(_))));
     assert!(!p.join("9.atavia").exists());
+    std::fs::remove_dir_all(p).unwrap();
+}
+
+fn nova(meno: &str, sex: Sex) -> RelativeSource {
+    RelativeSource::New(PersonData {
+        sex: Some(sex),
+        living: true,
+        names: vec![Name { given: meno.into(), surname: "Skúšobný".into(), kind: NameKind::Primary, ..Default::default() }],
+        events: vec![EventData { kind: "birth".into(), date: "1.2.1950".into(), place: "Žilina".into(), ..Default::default() }],
+        ..Default::default()
+    })
+}
+
+#[test]
+fn zapise_vrati_ulozi_a_obnovi() {
+    let p = priecinok("zapis");
+    let mut k = Kniznica::nova(p.clone()).unwrap();
+    k.odloz(&rodz(None)).unwrap();
+    let o = k.preved(None).unwrap();
+    assert!(!o.strom.neulozene && o.strom.pridany > 0);
+    let peter = o.osoby.iter().find(|x| x.given == "Peter").unwrap().id;
+    assert!(k.zalohy().unwrap().is_empty());
+
+    let z = k.pridaj_pribuzneho(peter, Relative::Partner, &nova("Eva", Sex::Female), false).unwrap();
+    assert_eq!((z.osoby.len(), z.strom.osob, z.strom.neulozene), (4, 4, true));
+    assert!(z.historia.undo.is_some());
+    assert_eq!(k.zalohy().unwrap().len(), 1);
+    let rodina = k.karta(peter).unwrap().unions[0].family_id;
+    k.pridaj_pribuzneho(peter, Relative::Child { family: Some(rodina) }, &nova("Milan", Sex::Male), false).unwrap();
+    k.uprav_zvazok(rodina, "married", &[EventData { kind: "marriage".into(), date: "1945".into(), ..Default::default() }]).unwrap();
+    assert_eq!(k.zalohy().unwrap().len(), 1, "jedna záloha na otvorenie");
+    // Znova zapíšeme tri kroky po vrátení
+    for _ in 0..3 { k.krok(true).unwrap(); }
+    assert_eq!(k.stromy()[0].osob, 3);
+    for _ in 0..3 { k.krok(false).unwrap(); }
+    let karta = k.karta(peter).unwrap();
+    assert_eq!((karta.unions[0].children.len(), karta.unions[0].events[0].date.as_str()), (1, "1945"));
+
+    // súbor pre počítač obsahuje zmeny a dá sa vložiť späť
+    let (id, nazov, obsah) = k.subor().unwrap();
+    assert_eq!(nazov, "Skúšobní.atavia");
+    assert!(!k.ulozene_mimo(id).unwrap().neulozene);
+    k.odloz(&obsah).unwrap();
+    assert_eq!(k.preved(None).unwrap().osoby.len(), 5);
+
+    // záloha spred prvej zmeny
+    k.otvor(id, None).unwrap();
+    let zaloha = k.zalohy().unwrap()[0].path.clone();
+    let o = k.obnov(&zaloha).unwrap();
+    assert_eq!((o.osoby.len(), k.stromy()[0].neulozene), (3, true));
+    assert!(k.zalohy().unwrap().iter().any(|z| z.before_restore));
+    assert_eq!(k.karta(peter).unwrap().parents[0].father.as_ref().unwrap().name, "Ján Skúšobný");
+    let otec = k.karta(peter).unwrap().parents[0].father.as_ref().unwrap().portrait.unwrap();
+    assert_eq!(k.obrazok(id, otec).unwrap().1, b"PORTRET", "záloha vráti aj obrázky");
+
+    // odstránenie zmaže aj zálohy, nový rodokmeň s tým istým číslom ich nesmie vidieť
+    k.odstran(id).unwrap();
+    k.odstran(2).unwrap();
+    k.odloz(&rodz(None)).unwrap();
+    assert_eq!(k.preved(None).unwrap().strom.id, id);
+    assert!(k.zalohy().unwrap().is_empty());
+    std::fs::remove_dir_all(p).unwrap();
+}
+
+#[test]
+fn zapis_a_zaloha_s_heslom() {
+    let p = priecinok("zapis-heslo");
+    let mut k = Kniznica::nova(p.clone()).unwrap();
+    k.odloz(&rodz(Some("tajné"))).unwrap();
+    let o = k.preved(Some("tajné")).unwrap();
+    k.pridaj_pribuzneho(o.osoby[0].id, Relative::Partner, &nova("X", Sex::Unknown), false).unwrap();
+    let zaloha = k.zalohy().unwrap()[0].path.clone();
+    assert!(atavia_core::safety::is_encrypted(zaloha.as_ref()));
+    let (_, _, obsah) = k.subor().unwrap();
+    assert!(!obsah.starts_with(b"SQLite"));
+    assert_eq!(k.obnov(&zaloha).unwrap().osoby.len(), 3);
     std::fs::remove_dir_all(p).unwrap();
 }

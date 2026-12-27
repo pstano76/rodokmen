@@ -87,6 +87,50 @@ dialog .chyba { color: #b3261e; margin-top: 8px; }
 .adresa { overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 .o-programe .tlacidlo { margin-top: 12px; color: var(--text); }
 
+.vypln { flex: 1; }
+.lista h1 { min-width: 0; }
+.pozor { display: block; color: #9a4a00 !important; font-weight: 600; }
+@media (prefers-color-scheme: dark) { .pozor { color: #ffb77c !important; } }
+.akcie { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.akcie .tlacidlo { padding: 10px 16px; }
+.odkaz { display: block; width: 100%; min-height: 48px; padding: 8px 16px; border: 0; background: none; color: var(--hlavna); font-weight: 600; text-align: left; }
+.moznosti { display: grid; gap: 10px; margin-top: 14px; max-height: 65vh; overflow-y: auto; }
+.moznosti .tlacidlo { text-align: left; }
+.moznosti small { display: block; font-weight: 400; color: var(--tlmeny); }
+.tlacidlo:disabled { opacity: .55; }
+
+.karta .lista .tlacidlo { flex: none; padding: 8px 18px; }
+.s-formularom .karta > .lista { display: flex; }
+.s-formularom .karta .lista h1 { flex: 1; font-size: 18px; }
+.policka { padding: 0 16px 16px; }
+.policka h2 { padding: 14px 0 0; }
+.policka h3 { padding: 16px 0 0; }
+.udalost + .udalost { border-top: 1px solid var(--ciara); margin-top: 16px; }
+.pole { display: block; margin-top: 12px; scroll-margin-top: calc(80px + var(--hore)); }
+.pole > span, .prepinac legend { display: block; margin-bottom: 4px; color: var(--tlmeny); font-size: 14px; }
+.pole input, .pole textarea, .policka select { width: 100%; min-height: 48px; padding: 10px 14px; border: 1px solid var(--ciara); border-radius: 12px; background: var(--papier); color: var(--text); font: inherit; }
+.policka select { margin-top: 14px; }
+.pole textarea { resize: vertical; }
+.rada { display: block; margin-top: 4px; color: #9a4a00; font-size: 14px; }
+@media (prefers-color-scheme: dark) { .rada { color: #ffb77c; } }
+.dvojica { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.prepinac { display: flex; margin: 12px 0 0; padding: 0; border: 0; }
+form > .prepinac { margin-bottom: 16px; }
+.prepinac label { flex: 1; position: relative; }
+.prepinac input { position: absolute; opacity: 0; inset: 0; }
+.prepinac label span { display: grid; place-items: center; min-height: 48px; padding: 4px; border: 1px solid var(--ciara); border-right-width: 0; background: var(--papier); text-align: center; }
+.prepinac label:first-of-type span { border-radius: 12px 0 0 12px; }
+.prepinac label:last-of-type span { border-radius: 0 12px 12px 0; border-right-width: 1px; }
+.prepinac input:checked + span { background: var(--hlavna); border-color: var(--hlavna); color: var(--na-hlavnej); font-weight: 600; }
+.prepinac input:focus-visible + span { outline: 3px solid var(--hlavna); outline-offset: 2px; }
+.zaskrtnutie { display: flex; align-items: center; gap: 12px; min-height: 48px; margin-top: 12px; }
+.zaskrtnutie input, .vyber input { width: 22px; height: 22px; flex: none; accent-color: var(--hlavna); }
+.vyber { padding: 8px 0; }
+.medzera { height: 55vh; }
+.ozvena { position: fixed; left: 16px; right: 16px; bottom: calc(16px + var(--dole)); z-index: 4; display: flex; align-items: center; gap: 12px; max-width: 560px; margin: 0 auto; padding: 6px 8px 6px 18px; min-height: 56px; border-radius: 14px; background: var(--text); color: var(--papier); }
+.ozvena span { flex: 1; overflow-wrap: anywhere; }
+.ozvena button { min-height: 44px; padding: 0 14px; border: 0; background: none; color: inherit; font-weight: 700; text-decoration: underline; }
+
 /* telefón: naraz jedna obrazovka */
 @media (max-width: 839px) {
   .rodokmen:not(.s-kartou) .karta, .rodokmen.s-kartou .zoznam { display: none; }
@@ -97,6 +141,6 @@ dialog .chyba { color: #b3261e; margin-top: 8px; }
   .zoznam { border-right: 1px solid var(--ciara); }
   .karta { padding-left: 28px; padding-right: calc(28px + var(--vpravo)); }
   .karta > .obsah { max-width: 760px; margin: 0 auto; padding-top: calc(16px + var(--hore)); }
-  .karta > .lista { display: none; }
+  .rodokmen:not(.s-formularom) .karta > .lista { display: none; }
   .vyzva { display: grid; }
 }

@@ -74,29 +74,29 @@ jobs:
       - name: Podpis APK
         env:
           KLUC: ${{ secrets.PODPIS_KLUC }}
-          HESLO: ${{ secrets.PODPIS_HESLO }}
         run: |
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           VSTUP=$(find app/gen/android/app/build/outputs/apk -name '*release*.apk' | head -1)
           test -n "$VSTUP"
-          if [ -n "$KLUC" ]; then
-            echo "$KLUC" | base64 -d > "$RUNNER_TEMP/kluc.jks"
-          else
-            echo "::warning::Chýba trvalý podpisový kľúč. Toto APK sa nedá nainštalovať ako aktualizácia."
-            HESLO=docasne
-            keytool -genkeypair -keystore "$RUNNER_TEMP/kluc.jks" -storepass "$HESLO" -alias rodokmen \
-              -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Rodokmen docasny"
+          if [ -z "$KLUC" ]; then
+            echo "::warning::Chýba tajomstvo PODPIS_KLUC. APK sa zostavilo, ale nezverejní sa: bez trvalého podpisu by ho nešlo aktualizovať."
+            exit 0
           fi
+          echo "$KLUC" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/kluc.p12"
           VERZIA=$(node -p "require('./app/tauri.conf.json').version")
           mkdir -p von
           "$BT/zipalign" -P 16 -f 4 "$VSTUP" "$RUNNER_TEMP/zarovnane.apk"
-          HESLO="$HESLO" "$BT/apksigner" sign --ks "$RUNNER_TEMP/kluc.jks" --ks-pass env:HESLO \
+          # heslo súboru nie je tajné, tajný je samotný kľúč v PODPIS_KLUC
+          "$BT/apksigner" sign --ks "$RUNNER_TEMP/kluc.p12" --ks-type PKCS12 --ks-pass pass:rodokmen \
             --out "von/Rodokmen-$VERZIA.apk" "$RUNNER_TEMP/zarovnane.apk"
-          "$BT/apksigner" verify --print-certs "von/Rodokmen-$VERZIA.apk"
+          # iný kľúč než dohodnutý by prerušil aktualizácie v telefónoch rodiny
+          "$BT/apksigner" verify --print-certs "von/Rodokmen-$VERZIA.apk" | tee "$RUNNER_TEMP/podpis.txt"
+          grep -q "certificate SHA-256 digest: $(cat podpis.sha256)" "$RUNNER_TEMP/podpis.txt"
           "$BT/aapt2" dump badging "von/Rodokmen-$VERZIA.apk" | grep -E '^(package|minSdk|sdkVersion|targetSdk|native-code)'
           echo "VERZIA=$VERZIA" >> "$GITHUB_ENV"
 
       - name: Zverejnenie v Releases
+        if: env.VERZIA != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

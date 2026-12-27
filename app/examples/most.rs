@@ -1,0 +1,58 @@
+//! Most pre skúšky obrazoviek v prehliadači (`skusky/obrazovky.mjs`): číta príkazy po riadkoch
+//! zo štandardného vstupu a volá tú istú knižnicu ako aplikácia.
+//! Argumenty: priečinok aplikácie, súbor na otvorenie, súbor na uloženie.
+use rodokmen_lib::kniznica::{Chyba, Kniznica};
+use serde_json::{Value, json};
+use std::io::{BufRead, Write};
+
+fn von<T: serde::Serialize>(r: Result<T, Chyba>) -> Value {
+    match r {
+        Ok(v) => json!({ "ok": v }),
+        Err(e) => json!({ "chyba": e }),
+    }
+}
+
+fn main() {
+    atavia_core::i18n::set_language(atavia_core::i18n::Lang::Sk);
+    let a: Vec<String> = std::env::args().collect();
+    let mut k = Kniznica::nova(a[1].clone().into()).unwrap();
+    for riadok in std::io::stdin().lock().lines() {
+        let v: Value = serde_json::from_str(&riadok.unwrap()).unwrap();
+        let u = &v["udaje"];
+        let heslo = u["heslo"].as_str();
+        let cislo = |n: &str| u[n].as_i64().unwrap();
+        fn z<T: serde::de::DeserializeOwned>(v: &Value) -> T {
+            serde_json::from_value(v.clone()).unwrap()
+        }
+        let r = match v["prikaz"].as_str().unwrap() {
+            "stromy" => json!({ "ok": k.stromy() }),
+            "vyber_subor" => von(k.odloz(&std::fs::read(&a[2]).unwrap()).map(|()| true)),
+            "preved" => von(k.preved(heslo)),
+            "zahod_odlozeny" => json!({ "ok": k.zahod_odlozeny() }),
+            "otvor" => von(k.otvor(cislo("id") as u32, heslo)),
+            "karta" => von(k.karta(cislo("id"))),
+            "odstran" => von(k.odstran(cislo("id") as u32)),
+            "miesta" => von(k.miesta()),
+            "skontroluj_datum" => json!({ "ok": atavia_core::check_date(u["text"].as_str().unwrap()) }),
+            "uprav_osobu" => von(k.uprav_osobu(cislo("id"), &z(&u["udaje"]))),
+            "pridaj_pribuzneho" => von(k.pridaj_pribuzneho(
+                cislo("osoba"), z(&u["vztah"]), &z(&u["zdroj"]), z(&u["lenJemu"]),
+            )),
+            "uprav_zvazok" => von(k.uprav_zvazok(
+                cislo("rodina"), u["druh"].as_str().unwrap(), &z::<Vec<_>>(&u["udalosti"]),
+            )),
+            "historia" => von(k.historia()),
+            "krok" => von(k.krok(z(&u["spat"]))),
+            "uloz_subor" => von(k.subor().and_then(|(id, _, obsah)| {
+                std::fs::write(&a[3], obsah)?;
+                k.ulozene_mimo(id)
+            })),
+            "zalohy" => von(k.zalohy()),
+            "obnov" => von(k.obnov(u["zaloha"].as_str().unwrap())),
+            "obrazok" => json!({ "ok": k.obrazok(cislo("strom") as u32, cislo("id")).map(|m| m.1) }),
+            p => panic!("neznámy príkaz {p}"),
+        };
+        println!("{}", json!({ "n": v["n"], "r": r }));
+        std::io::stdout().flush().unwrap();
+    }
+}

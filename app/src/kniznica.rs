@@ -4,10 +4,14 @@
 //! Vybraný súbor sa nikdy nemení: aplikácia si z neho urobí vlastnú kópiu `.atavia`.
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use atavia_core::legacy::LegacyError;
-use atavia_core::{ImportError, PersonCard, PersonSummary, Store, StoreError};
+use atavia_core::safety::{BackupInfo, Backups};
+use atavia_core::{
+    EventData, HistoryState, ImportError, PersonCard, PersonData, PersonSummary, Relative,
+    RelativeSource, Store, StoreError, UnionKind,
+};
 use serde::{Deserialize, Serialize};
 
 /// Čo sa má oknu povedať. `HesloTreba` a `HesloZle` nie sú poruchy, okno si vypýta heslo.
@@ -53,6 +57,12 @@ pub struct Strom {
     pub nazov: String,
     pub osob: i64,
     pub heslo: bool,
+    /// Kedy rodokmeň pribudol do aplikácie (sekundy od roku 1970, 0 = nevedno).
+    #[serde(default)]
+    pub pridany: u64,
+    /// Sú v ňom zmeny, ktoré ešte nie sú uložené v súbore mimo aplikácie?
+    #[serde(default)]
+    pub neulozene: bool,
 }
 
 /// Údaje otvoreného rodokmeňa pre zoznam osôb.
@@ -65,10 +75,31 @@ pub struct Otvoreny {
     pub upozornenia: Vec<String>,
 }
 
+/// Rodokmeň po zmene: všetko, čo má okno prekresliť.
+#[derive(Debug, Serialize)]
+pub struct Zmeneny {
+    /// Osoba, ktorej sa zmena týkala (pri pridaní tá nová).
+    pub osoba: Option<i64>,
+    pub strom: Strom,
+    pub osoby: Vec<PersonSummary>,
+    pub historia: HistoryState,
+}
+
+struct Praca {
+    id: u32,
+    store: Store,
+    /// Záloha sa robí raz po otvorení, tesne pred prvou zmenou.
+    zalohovany: bool,
+}
+
 pub struct Kniznica {
     priecinok: PathBuf,
-    otvoreny: Option<(u32, Store)>,
+    otvoreny: Option<Praca>,
 }
+
+/// Koľko záloh ostáva: posledných a k tomu po jednej z každého dňa.
+const ZALOH_POSLEDNYCH: usize = 10;
+const ZALOH_DENNYCH: usize = 30;
 
 const CAKA: &str = "caka-na-prevod";
 
@@ -128,6 +159,9 @@ impl Kniznica {
                     nazov: format!("Rodokmeň {id}"),
                     osob: 0,
                     heslo: atavia_core::safety::is_encrypted(&self.cesta(id)),
+                    pridany: 0,
+                    // radšej varovať zbytočne, než nechať zmazať jedinú kópiu
+                    neulozene: true,
                 })
             })
             .collect();
@@ -210,27 +244,17 @@ impl Kniznica {
         }
         self.otvoreny = None;
         let store = Store::open_with_password(&cesta, heslo)?;
-        self.otvoreny = Some((id, store));
+        self.otvoreny = Some(Praca {
+            id,
+            store,
+            zalohovany: false,
+        });
         self.obsah(id)
     }
 
     fn obsah(&self, id: u32) -> Result<Otvoreny, Chyba> {
         let store = self.store()?;
-        let osoby = store.person_summaries()?;
-        let nazov = store.tree_info()?.name.trim().to_string();
-        let strom = Strom {
-            id,
-            nazov: if nazov.is_empty() {
-                format!("Rodokmeň {id}")
-            } else {
-                nazov
-            },
-            osob: osoby.len() as i64,
-            heslo: store.has_password(),
-        };
-        let mut zoznam = self.nacitaj_zoznam();
-        zoznam.insert(id, strom.clone());
-        self.uloz_zoznam(&zoznam)?;
+        let (strom, osoby) = self.prepis_strom(id, None)?;
         let cislo = |kluc| -> Result<Option<i64>, StoreError> {
             Ok(store.meta(kluc)?.and_then(|v| v.parse().ok()))
         };
@@ -245,10 +269,40 @@ impl Kniznica {
         })
     }
 
+    /// Zapíše do zoznamu dnešný stav otvoreného rodokmeňa a vráti ho aj s osobami.
+    fn prepis_strom(
+        &self,
+        id: u32,
+        neulozene: Option<bool>,
+    ) -> Result<(Strom, Vec<PersonSummary>), Chyba> {
+        let store = self.store()?;
+        let osoby = store.person_summaries()?;
+        let nazov = store.tree_info()?.name.trim().to_string();
+        let mut zoznam = self.nacitaj_zoznam();
+        let stary = zoznam.get(&id);
+        let strom = Strom {
+            id,
+            nazov: if nazov.is_empty() {
+                format!("Rodokmeň {id}")
+            } else {
+                nazov
+            },
+            osob: osoby.len() as i64,
+            heslo: store.has_password(),
+            pridany: stary.map_or_else(teraz, |s| s.pridany),
+            neulozene: neulozene.unwrap_or(stary.is_some_and(|s| s.neulozene)),
+        };
+        if stary != Some(&strom) {
+            zoznam.insert(id, strom.clone());
+            self.uloz_zoznam(&zoznam)?;
+        }
+        Ok((strom, osoby))
+    }
+
     fn store(&self) -> Result<&Store, Chyba> {
         self.otvoreny
             .as_ref()
-            .map(|(_, s)| s)
+            .map(|p| &p.store)
             .ok_or_else(|| Chyba::Ina("Nie je otvorený žiadny rodokmeň.".into()))
     }
 
@@ -260,24 +314,169 @@ impl Kniznica {
 
     /// Obrázok otvoreného rodokmeňa: typ súboru a obsah.
     pub fn obrazok(&self, strom: u32, id: i64) -> Option<(String, Vec<u8>)> {
-        let (otvoreny, store) = self.otvoreny.as_ref()?;
-        if *otvoreny != strom {
-            return None;
-        }
-        let m = store.media_content(id).ok()??;
+        let praca = self.otvoreny.as_ref().filter(|p| p.id == strom)?;
+        let m = praca.store.media_content(id).ok()??;
         Some((m.file_type, m.data))
     }
 
-    /// Odstráni kópiu z aplikácie. Pôvodný súbor, z ktorého vznikla, ostáva.
+    pub fn miesta(&self) -> Result<Vec<String>, Chyba> {
+        Ok(self.store()?.place_names()?)
+    }
+
+    pub fn historia(&self) -> Result<HistoryState, Chyba> {
+        Ok(self.store()?.history_state())
+    }
+
+    /// Každá zmena ide tadiaľto: najprv záloha, potom zápis cez jadro, ktoré si krok
+    /// zapamätá pre Späť. Jadro zapisuje na disk hneď.
+    fn zmen(
+        &mut self,
+        zmena: impl FnOnce(&mut Store) -> Result<Option<i64>, StoreError>,
+    ) -> Result<Zmeneny, Chyba> {
+        let praca = self
+            .otvoreny
+            .as_ref()
+            .ok_or_else(|| Chyba::Ina("Nie je otvorený žiadny rodokmeň.".into()))?;
+        let id = praca.id;
+        if !praca.zalohovany {
+            self.zalohy_stromu(id)
+                .create_from_file(
+                    &self.cesta(id),
+                    praca.store.password(),
+                    ZALOH_POSLEDNYCH,
+                    ZALOH_DENNYCH,
+                )
+                .map_err(|e| {
+                    Chyba::Ina(format!("Zmena sa nezapísala, lebo zlyhala záloha: {e}"))
+                })?;
+        }
+        let praca = self.otvoreny.as_mut().expect("otvorený rodokmeň");
+        praca.zalohovany = true;
+        let osoba = zmena(&mut praca.store)?;
+        let (strom, osoby) = self.prepis_strom(id, Some(true))?;
+        Ok(Zmeneny {
+            osoba,
+            strom,
+            osoby,
+            historia: self.historia()?,
+        })
+    }
+
+    pub fn uprav_osobu(&mut self, id: i64, udaje: &PersonData) -> Result<Zmeneny, Chyba> {
+        self.zmen(|s| s.update_person(id, udaje).map(|()| Some(id)))
+    }
+
+    /// `len_jemu`: nového rodiča dostane iba táto osoba, nie jej súrodenci.
+    pub fn pridaj_pribuzneho(
+        &mut self,
+        osoba: i64,
+        vztah: Relative,
+        zdroj: &RelativeSource,
+        len_jemu: bool,
+    ) -> Result<Zmeneny, Chyba> {
+        self.zmen(|s| {
+            s.add_relative_scoped(osoba, vztah, zdroj, len_jemu)
+                .map(Some)
+        })
+    }
+
+    pub fn uprav_zvazok(
+        &mut self,
+        rodina: i64,
+        druh: &str,
+        udalosti: &[EventData],
+    ) -> Result<Zmeneny, Chyba> {
+        self.zmen(|s| {
+            s.update_family(rodina, UnionKind::from_code(druh), udalosti)
+                .map(|()| None)
+        })
+    }
+
+    /// Krok späť, alebo znova.
+    pub fn krok(&mut self, spat: bool) -> Result<Zmeneny, Chyba> {
+        self.zmen(|s| if spat { s.undo() } else { s.redo() }.map(|_| None))
+    }
+
+    /// Obsah a názov súboru `.atavia` pre počítač. Heslo rodokmeňa ostáva.
+    pub fn subor(&self) -> Result<(u32, String, Vec<u8>), Chyba> {
+        let store = self.store()?;
+        let id = self.otvoreny.as_ref().expect("otvorený rodokmeň").id;
+        let tmp = self.priecinok.join("na-ulozenie.tmp");
+        let obsah = store
+            .save_as(&tmp)
+            .map_err(Chyba::from)
+            .and_then(|()| Ok(std::fs::read(&tmp)?));
+        let _ = std::fs::remove_file(&tmp);
+        let nazov: String = store
+            .tree_info()?
+            .name
+            .chars()
+            .map(|c| if c.is_control() || "\\/:*?\"<>|".contains(c) { '_' } else { c })
+            .collect();
+        let nazov = nazov.trim().trim_matches('.').trim();
+        let nazov = if nazov.is_empty() { "Rodokmeň" } else { nazov };
+        Ok((id, format!("{nazov}.atavia"), obsah?))
+    }
+
+    /// Súbor sa podarilo uložiť mimo aplikácie.
+    pub fn ulozene_mimo(&self, id: u32) -> Result<Strom, Chyba> {
+        if self.otvoreny.as_ref().is_none_or(|p| p.id != id) {
+            return Err(Chyba::Ina("Rodokmeň sa medzitým zatvoril.".into()));
+        }
+        Ok(self.prepis_strom(id, Some(false))?.0)
+    }
+
+    fn zalohy_stromu(&self, id: u32) -> Backups {
+        Backups::new(&self.priecinok.join("zalohy"), &self.cesta(id))
+    }
+
+    pub fn zalohy(&self) -> Result<Vec<BackupInfo>, Chyba> {
+        self.store()?;
+        let id = self.otvoreny.as_ref().expect("otvorený rodokmeň").id;
+        Ok(self.zalohy_stromu(id).list())
+    }
+
+    /// Vráti rodokmeň do stavu zálohy. Dnešný stav sa najprv odloží medzi zálohy.
+    pub fn obnov(&mut self, zaloha: &str) -> Result<Otvoreny, Chyba> {
+        let zaloha = self
+            .zalohy()?
+            .into_iter()
+            .find(|z| z.path == zaloha)
+            .ok_or_else(|| Chyba::Ina("Záloha sa nenašla.".into()))?;
+        let praca = self.otvoreny.take().expect("otvorený rodokmeň");
+        let (id, heslo) = (praca.id, praca.store.password().map(str::to_string));
+        // súbor sa smie nahradiť až po zatvorení
+        drop(praca);
+        let vysledok =
+            self.zalohy_stromu(id)
+                .restore(Path::new(&zaloha.path), &self.cesta(id), heslo.as_deref());
+        let o = self.otvor(id, heslo.as_deref())?;
+        vysledok?;
+        self.prepis_strom(id, Some(true))?;
+        Ok(o)
+    }
+
+    /// Odstráni kópiu z aplikácie aj s jej zálohami. Súbory mimo aplikácie ostávajú.
     pub fn odstran(&mut self, id: u32) -> Result<(), Chyba> {
-        if self.otvoreny.as_ref().is_some_and(|(o, _)| *o == id) {
+        if self.otvoreny.as_ref().is_some_and(|p| p.id == id) {
             self.otvoreny = None;
         }
         std::fs::remove_file(self.cesta(id))?;
+        // nový rodokmeň môže dostať to isté číslo a nesmie vidieť cudzie zálohy
+        let zalohy = self.zalohy_stromu(id);
+        if zalohy.dir().exists() {
+            std::fs::remove_dir_all(zalohy.dir())?;
+        }
         let mut zoznam = self.nacitaj_zoznam();
         zoznam.remove(&id);
         self.uloz_zoznam(&zoznam)
     }
+}
+
+fn teraz() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
 }
 
 fn neznamy() -> Chyba {
@@ -287,7 +486,7 @@ fn neznamy() -> Chyba {
     )
 }
 
-fn hlavicka(cesta: &std::path::Path) -> std::io::Result<Vec<u8>> {
+fn hlavicka(cesta: &Path) -> std::io::Result<Vec<u8>> {
     use std::io::Read;
     let mut von = Vec::new();
     std::fs::File::open(cesta)?.take(64).read_to_end(&mut von)?;

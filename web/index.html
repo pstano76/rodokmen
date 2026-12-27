@@ -2,7 +2,7 @@
 <html lang="sk">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Rodokmeň</title>
 <link rel="stylesheet" href="styl.css">
 </head>
@@ -14,6 +14,8 @@
       <div class="lista">
         <button id="domov" class="ikona" aria-label="Späť na rodokmene">←</button>
         <h1 id="nazov"></h1>
+        <span class="vypln"></span>
+        <button id="ponuka" class="ikona" aria-label="Ponuka">⋮</button>
       </div>
       <input id="hladaj" type="search" placeholder="Hľadať meno alebo rok" aria-label="Hľadať osobu" autocomplete="off" autocapitalize="none" spellcheck="false">
       <p id="pocet" class="pocet" aria-live="polite"></p>
@@ -23,8 +25,11 @@
   <section id="karta" class="karta" aria-label="Karta osoby"></section>
 </div>
 <div id="praca" class="praca" hidden><p id="praca-text" role="status"></p></div>
+<div id="ozvena" class="ozvena" role="status" hidden></div>
 <dialog id="okno"></dialog>
 <script src="popisy.js"></script>
+<script src="udaje.js"></script>
+<script src="formular.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

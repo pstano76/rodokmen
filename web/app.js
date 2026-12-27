@@ -7,6 +7,7 @@ let osoby = []; // zoznam osôb zoradený podľa priezviska
 let ukazane = []; // osoby po hľadaní
 let vykreslene = 0;
 let otvorena = null; // číslo osoby na karte
+let historia = {}; // popis kroku Späť a Znova
 let ziadost = 0; // poradie žiadostí o kartu, starú odpoveď zahodiť
 
 // ── drobnosti ──────────────────────────────────────────────────────────────
@@ -18,7 +19,7 @@ function p(znacka, vlastnosti = {}, ...deti) {
     else if (v === true) e.setAttribute(k, "");
     else if (v !== false && v != null) e.setAttribute(k, v);
   }
-  e.append(...deti.flat().filter((d) => d != null && d !== false && d !== ""));
+  e.append(...deti.flat(Infinity).filter((d) => d != null && d !== false && d !== ""));
   return e;
 }
 const tvar = (n, jeden, dva, vela) => `${n} ${n === 1 ? jeden : n > 1 && n < 5 ? dva : vela}`;
@@ -26,6 +27,7 @@ const pocetOsob = (n) => tvar(n, "osoba", "osoby", "osôb");
 const bezDiakritiky = (t) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 const abeceda = new Intl.Collator("sk", { numeric: true });
 const obrazok = (id) => convertFileSrc(`${strom.id}/${id}`, "media");
+const kedy = (d) => d.toLocaleString("sk", { day: "numeric", month: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
 const roky = (o) => [o.birth && `* ${o.birth}`, o.death && `† ${o.death}`].filter(Boolean).join("  ");
 
 function praca(text) {
@@ -52,6 +54,32 @@ function okno({ nadpis, text, pole, chyba, ano = "Rozumiem", nie }) {
     (vstup ?? form.querySelector(".hlavne")).focus();
   });
 }
+/** Výber z možností. Vráti poradie, alebo `null` pri zrušení. */
+function vyberMoznost(nadpis, moznosti) {
+  return new Promise((hotovo) => {
+    const d = $("okno");
+    let vybrane = null;
+    d.replaceChildren(p("h2", {}, nadpis), p("div", { class: "moznosti" },
+      moznosti.map((m, i) => {
+        const { text, popis, vypnute } = typeof m === "string" ? { text: m } : m;
+        return p("button", { class: "tlacidlo", disabled: !!vypnute, klik: () => { vybrane = i; d.close(); } }, text, popis && p("small", {}, popis));
+      }),
+      p("button", { class: "tlacidlo", klik: () => d.close() }, "Zrušiť")));
+    d.addEventListener("close", () => hotovo(vybrane), { once: true });
+    d.showModal();
+  });
+}
+
+let ozvenaCas = 0;
+/** Krátka správa dole. Po zmene ponúka krok späť. */
+function ozvena(text, spat = true) {
+  if (!text) return;
+  $("ozvena").replaceChildren(p("span", {}, text), ...(spat ? [p("button", { klik: () => krok(true) }, "Späť")] : []));
+  $("ozvena").hidden = false;
+  clearTimeout(ozvenaCas);
+  ozvenaCas = setTimeout(() => { $("ozvena").hidden = true; }, 8000);
+}
+
 const ohlas = (e) => okno({ nadpis: "Nepodarilo sa", text: e?.text ?? String(e) });
 
 /** Zavolá príkaz a pri zaheslovanom rodokmeni si pýta heslo, kým nesedí alebo sa nezruší. */
@@ -74,7 +102,8 @@ async function sHeslom(prikaz, udaje, text) {
 
 // ── úvodná obrazovka ───────────────────────────────────────────────────────
 async function uvod() {
-  const stromy = await invoke("stromy");
+  const [stromy, verzia] = await Promise.all([invoke("stromy"), window.__TAURI__.app.getVersion()]);
+  $("ozvena").hidden = true;
   strom = null;
   otvorena = null;
   $("rodokmen").hidden = true;
@@ -86,14 +115,15 @@ async function uvod() {
           p("div", { class: "strom" },
             p("button", { class: "otvor", klik: () => otvor(s) },
               p("strong", {}, s.nazov),
-              p("span", {}, [s.osob ? pocetOsob(s.osob) : "", s.heslo ? "s heslom" : ""].filter(Boolean).join(", "))),
+              p("span", {}, [s.osob ? pocetOsob(s.osob) : "", s.pridany && `pridaný ${kedy(new Date(s.pridany * 1000))}`, s.heslo && "s heslom"].filter(Boolean).join(", ")),
+              s.neulozene && p("span", { class: "pozor" }, "Zmeny sú zatiaľ len v tomto zariadení")),
             p("button", { class: "ikona", "aria-label": `Odstrániť ${s.nazov}`, klik: () => odstran(s) }, "×"))))
       : p("p", {}, "Vyber súbor z Atavie (.atavia) alebo zo starého programu Ancestry (.rodz, .rodx, .rod)."),
     p("button", { class: `tlacidlo ${stromy.length ? "" : "hlavne"}`, id: "vyber", klik: vyber }, "Otvoriť súbor"),
     p("p", { class: "tlmeny" }, "Aplikácia si urobí vlastnú kópiu. Pôvodný súbor sa nezmení."),
     p("details", { class: "o-programe" },
       p("summary", {}, "O programe"),
-      p("p", {}, "Verzia 0.1.0, zatiaľ iba na prezeranie. Údaje ostávajú v tomto zariadení."),
+      p("p", {}, `Verzia ${verzia}. Údaje ostávajú v tomto zariadení, kým ich sám neuložíš inam.`),
       p("p", {}, "Nie je to oficiálna verzia Atavie. Databázu a prevody zabezpečuje jadro programu Atavia 2 (verzia 2.1.26), © Martin „Nethar“ Doležal. Obrazovky pre Android sú nové, od 27. 12. 2026."),
       p("p", {}, "Slobodný softvér pod licenciou GPL-3.0 alebo novšou, bez akejkoľvek záruky. Môžeš ho šíriť aj meniť podľa tejto licencie."),
       p("p", { class: "adresa" }, "Zdrojový kód: https://github.com/pstano76/rodokmen"),
@@ -140,7 +170,9 @@ async function otvor(s) {
 async function odstran(s) {
   const ano = await okno({
     nadpis: `Odstrániť ${s.nazov}?`,
-    text: "Odstráni sa len kópia v tejto aplikácii. Súbor, z ktorého vznikla, ostane.",
+    text: s.neulozene
+      ? "Pozor: sú v ňom zmeny, ktoré nemáš uložené v súbore. Odstránením o ne navždy prídeš. Najprv rodokmeň otvor a v ponuke ⋮ zvoľ Uložiť súbor."
+      : "Odstráni sa kópia v tejto aplikácii aj s jej zálohami. Súbory mimo aplikácie ostanú.",
     ano: "Odstrániť", nie: "Ponechať",
   });
   if (!ano) return;
@@ -153,8 +185,11 @@ async function odstran(s) {
 }
 
 // ── zoznam osôb ────────────────────────────────────────────────────────────
-function ukazRodokmen(o) {
+/** Prevezme zoznam osôb z odpovede na otvorenie alebo na zmenu. */
+function prevezmi(o) {
   strom = o.strom;
+  historia = o.historia ?? {};
+  $("nazov").textContent = strom.nazov;
   osoby = o.osoby.map((x) => ({
     ...x,
     meno: [x.surname, x.given].filter(Boolean).join(" ") || "Bez mena",
@@ -163,28 +198,38 @@ function ukazRodokmen(o) {
     // osoby bez priezviska na koniec, rovnaké mená podľa narodenia
     !a.surname - !b.surname || abeceda.compare(a.surname, b.surname) || abeceda.compare(a.given, b.given)
     || (a.birth_sort ?? Infinity) - (b.birth_sort ?? Infinity) || a.id - b.id);
-  $("nazov").textContent = strom.nazov;
-  $("hladaj").value = "";
-  $("uvod").hidden = true;
-  $("rodokmen").hidden = false;
-  $("rodokmen").classList.remove("s-kartou");
-  $("karta").replaceChildren(p("p", { class: "vyzva" }, "Vyber osobu zo zoznamu"));
-  otvorena = null;
-  hladaj();
-  vojdi({ stav: "zoznam" });
-  // na tablete rovno ukázať osobu, ktorú mal rodokmeň vybranú
-  if (o.vybrana && matchMedia("(min-width: 840px)").matches) ukazOsobu(o.vybrana);
+  hladaj(true);
 }
 
-function hladaj() {
+function ukazRodokmen(o) {
+  formular = null;
+  $("hladaj").value = "";
+  prevezmi(o);
+  $("osoby").scrollTop = 0;
+  $("uvod").hidden = true;
+  $("rodokmen").hidden = false;
+  $("rodokmen").classList.remove("s-kartou", "s-formularom");
+  $("karta").replaceChildren(p("p", { class: "vyzva" }, "Vyber osobu zo zoznamu"));
+  otvorena = null;
+  oznac();
+  vojdi({ stav: "zoznam" });
+  // na tablete rovno ukázať osobu, ktorú mal rodokmeň vybranú
+  if (o.vybrana && matchMedia("(min-width: 840px)").matches) prejdi(o.vybrana);
+}
+
+/** `ostan`: po zmene údajov nechá zoznam tam, kde bol. */
+function hladaj(ostan) {
+  const poloha = ostan === true ? $("osoby").scrollTop : 0;
+  const bolo = ostan === true ? vykreslene : 0;
   const slova = bezDiakritiky($("hladaj").value).split(/\s+/).filter(Boolean);
   ukazane = osoby.filter((o) => slova.every((s) => o.kluc.includes(s)));
   $("pocet").textContent = slova.length ? `${ukazane.length} z ${pocetOsob(osoby.length)}` : pocetOsob(osoby.length);
   vykreslene = 0;
   $("osoby").replaceChildren();
-  $("osoby").scrollTop = 0;
-  if (ukazane.length) dokresli();
-  else $("osoby").append(p("p", { class: "udaj tlmeny" }, "Nikto taký tu nie je. Skús kratšiu časť mena."));
+  if (ukazane.length) {
+    do dokresli(); while (vykreslene < Math.min(bolo, ukazane.length));
+    $("osoby").scrollTop = poloha;
+  } else $("osoby").append(p("p", { class: "udaj tlmeny" }, "Nikto taký tu nie je. Skús kratšiu časť mena."));
 }
 
 const pismeno = (o) => (o.surname ? bezDiakritiky(o.surname.trim())[0]?.toUpperCase() ?? "" : "Bez priezviska");
@@ -210,7 +255,8 @@ function vojdi(stav) {
 }
 
 // ── karta osoby ────────────────────────────────────────────────────────────
-function prejdi(id) {
+async function prejdi(id) {
+  if (!(await smiemOdist())) return;
   if (id === otvorena && $("rodokmen").classList.contains("s-kartou")) return;
   vojdi({ stav: "osoba", id });
   ukazOsobu(id);
@@ -224,12 +270,14 @@ async function ukazOsobu(id) {
   } catch (e) {
     return void ohlas(e);
   }
-  if (moja !== ziadost || !strom) return;
+  if (moja !== ziadost || !strom || formular) return;
   otvorena = id;
   oznac();
   $("karta").replaceChildren(
-    p("div", { class: "lista" }, p("button", { class: "ikona", "aria-label": "Späť", klik: () => history.back() }, "←")),
+    p("div", { class: "lista" }, p("button", { class: "ikona", "aria-label": "Späť", klik: () => history.back() }, "←"),
+      p("span", { class: "vypln" }), p("button", { class: "ikona", "aria-label": "Ponuka", klik: ponuka }, "⋮")),
     p("div", { class: "obsah" }, obsahKarty(k)));
+  $("rodokmen").classList.remove("s-formularom");
   $("karta").scrollTop = 0;
   $("rodokmen").classList.add("s-kartou");
 }
@@ -282,12 +330,20 @@ function obsahKarty(k) {
   };
   const skupina = (nadpis, ludia) => (ludia.length ? [p("h3", {}, nadpis), ...ludia.map((x) => pribuzny(x))] : []);
   const fotky = k.media.length;
+  const rodic = chybajuciRodic(k);
   return [
     p("div", { class: "hlavicka" },
       o.portrait && p("img", { src: obrazok(o.portrait), alt: `Portrét: ${o.name}` }),
       p("div", {}, p("h1", {}, (hlavne && celeMeno(hlavne)) || o.name || "Bez mena"),
         roky(o) && p("p", { class: "tlmeny" }, roky(o)),
         k.groups.length > 0 && p("p", { class: "tlmeny" }, k.groups.join(", ")))),
+    k.locked
+      ? p("p", { class: "tlmeny" }, "Osoba je zamknutá proti zmenám. Odomknúť ju ide v Atavii na počítači.")
+      : p("div", { class: "akcie" },
+          p("button", { class: "tlacidlo", klik: () => upravOsobu(k) }, "Upraviť"),
+          rodic && p("button", { class: "tlacidlo", klik: () => pridajPribuzneho(k, "rodic") }, rodic.sex === "Male" ? "+ Otec" : "+ Matka"),
+          p("button", { class: "tlacidlo", klik: () => pridajPribuzneho(k, "partner") }, "+ Partner"),
+          p("button", { class: "tlacidlo", klik: () => pridajPribuzneho(k, "dieta") }, "+ Dieťa")),
     ...k.parents.map((r) => oddiel(POPISY.relations[r.relation] || "Rodičia a súrodenci",
       r.father && pribuzny(r.father, "otec"), r.mother && pribuzny(r.mother, "matka"),
       skupina("Súrodenci", r.siblings),
@@ -296,6 +352,7 @@ function obsahKarty(k) {
     ...k.unions.map((z) => oddiel(POPISY.unions[z.kind] ?? "Partneri",
       z.partner ? pribuzny(z.partner) : p("p", { class: "udaj tlmeny" }, "Partner nie je zapísaný"),
       zoznamUdajov(z.events.map(udalost)),
+      !k.locked && p("button", { class: "odkaz", klik: () => upravZvazok(k, z) }, "Upraviť vzťah a sobáš"),
       skupina("Deti", z.children))),
     oddiel("Život", zoznamUdajov([...ineMena, ...k.events.map(udalost)])),
     oddiel("Ďalšie údaje", zoznamUdajov(k.attributes.map((a) => udaj(vlastny(a), a.value)))),
@@ -304,24 +361,125 @@ function obsahKarty(k) {
   ].filter(Boolean);
 }
 
+// ── zmeny, súbor a zálohy ──────────────────────────────────────────────────
+/** Pri rozpísanom formulári sa najprv spýta. */
+async function smiemOdist() {
+  if (formular?.zmeneny && !(await okno({ nadpis: "Zahodiť rozpísané zmeny?", ano: "Zahodiť", nie: "Pokračovať v písaní" }))) return false;
+  formular = null;
+  return true;
+}
+
+/** Po zmene prekreslí kartu; osoba mohla krokom späť zaniknúť. */
+function obnovKartu() {
+  if (otvorena === null) return;
+  if (osoby.some((o) => o.id === otvorena)) ukazOsobu(otvorena);
+  else history.back();
+}
+
+async function krok(spat) {
+  if (!(await smiemOdist())) return;
+  try {
+    const popis = spat ? historia.undo : historia.redo;
+    prevezmi(await invoke("krok", { spat }));
+    ozvena(`${spat ? "Vrátené" : "Znova"}: ${popis ?? ""}`, false);
+    obnovKartu();
+  } catch (e) {
+    await ohlas(e);
+  }
+}
+
+async function ponuka() {
+  historia = await invoke("historia").catch(() => ({}));
+  const v = await vyberMoznost(strom.nazov, [
+    { text: "Krok späť", popis: historia.undo ?? "Nie je čo vrátiť", vypnute: !historia.undo },
+    { text: "Znova", popis: historia.redo ?? "Nie je čo zopakovať", vypnute: !historia.redo },
+    { text: "Uložiť súbor", popis: strom.neulozene ? "Pre počítač alebo ako záloha. Máš neuložené zmeny." : "Pre počítač alebo ako záloha" },
+    { text: "Zálohy", popis: "Vrátiť starší stav" },
+  ]);
+  if (v === 0 || v === 1) await krok(v === 0);
+  else if (v === 2) await ulozSubor();
+  else if (v === 3) await zalohy();
+}
+
+async function ulozSubor() {
+  try {
+    praca("Ukladám súbor…");
+    const ulozeny = await invoke("uloz_subor");
+    praca();
+    if (!ulozeny) return;
+    strom = ulozeny;
+    ozvena("Súbor je uložený", false);
+  } catch (e) {
+    praca();
+    await ohlas(e);
+  }
+}
+
+async function zalohy() {
+  try {
+    const vsetky = await invoke("zalohy");
+    if (!vsetky.length) {
+      await okno({ nadpis: "Zatiaľ žiadne zálohy", text: "Prvá vznikne sama tesne pred prvou zmenou." });
+      return;
+    }
+    const v = await vyberMoznost("Ku ktorej zálohe sa vrátiť?", vsetky.map((z) => ({
+      text: kedy(new Date(`${z.created.replace(" ", "T")}Z`)), popis: z.before_restore ? "stav pred obnovením" : "" })));
+    if (v === null) return;
+    const ano = await okno({ nadpis: "Vrátiť sa k tejto zálohe?", text: "Dnešný stav sa odloží medzi zálohy, takže sa k nemu dá vrátiť.", ano: "Obnoviť", nie: "Zrušiť" });
+    if (!ano) return;
+    praca("Obnovujem…");
+    const o = await invoke("obnov", { zaloha: vsetky[v].path });
+    praca();
+    prevezmi(o);
+    ozvena("Rodokmeň je obnovený zo zálohy", false);
+    obnovKartu();
+  } catch (e) {
+    praca();
+    await ohlas(e);
+  }
+}
+
 // ── ovládanie ──────────────────────────────────────────────────────────────
 $("hladaj").addEventListener("input", hladaj);
 $("osoby").addEventListener("scroll", () => {
   const z = $("osoby");
   if (vykreslene < ukazane.length && z.scrollTop + z.clientHeight > z.scrollHeight - 800) dokresli();
 });
-$("domov").addEventListener("click", () => history.go(-(history.state?.hlbka ?? 1)));
+$("ponuka").addEventListener("click", async () => { 
+  const pisalo = formular !== null;
+  if (!(await smiemOdist())) return;
+  if (pisalo) obnovKartu();
+  ponuka();
+});
+$("domov").addEventListener("click", async () => {
+  if (await smiemOdist()) history.go(-(history.state?.hlbka ?? 1));
+});
 
 // tlačidlo a gesto Späť na Androide idú cez históriu stránky
 addEventListener("popstate", (e) => {
-  if ($("okno").open) $("okno").close();
   const s = e.state;
+  if ($("okno").open) {
+    $("okno").close();
+    if (formular) return void vojdi({ stav: "formular", id: otvorena });
+  }
   if (!strom) return;
-  if (s?.stav === "osoba") ukazOsobu(s.id);
+  if (formular) {
+    if (!formular.zmeneny) formular = null;
+    else {
+      // krok späť už prebehol: vrátiť sa na formulár a spýtať sa
+      vojdi({ stav: "formular", id: otvorena });
+      smiemOdist().then((ano) => { if (ano) history.back(); });
+      return;
+    }
+  }
+  if (s?.stav === "formular") history.back(); // už zavretý formulár
+  else if (s?.stav === "osoba") ukazOsobu(s.id);
   else if (s?.stav === "zoznam") {
     ziadost++;
     otvorena = null;
-    $("rodokmen").classList.remove("s-kartou");
+    $("rodokmen").classList.remove("s-kartou", "s-formularom");
+    // na tablete ostáva pravá strana viditeľná, formulár po zrušení nesmie
+    $("karta").replaceChildren(p("p", { class: "vyzva" }, "Vyber osobu zo zoznamu"));
     oznac();
   } else uvod();
 });

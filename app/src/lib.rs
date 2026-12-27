@@ -5,7 +5,9 @@ pub mod kniznica;
 
 use std::sync::Mutex;
 
-use kniznica::{Chyba, Kniznica, Otvoreny, Strom};
+use atavia_core::safety::BackupInfo;
+use atavia_core::{EventData, HistoryState, PersonData, Relative, RelativeSource};
+use kniznica::{Chyba, Kniznica, Otvoreny, Strom, Zmeneny};
 use tauri::http::{Response, StatusCode};
 use tauri::{Manager, State};
 use tauri_plugin_dialog::DialogExt;
@@ -65,6 +67,93 @@ fn odstran(stav: Stav, id: u32) -> Result<(), Chyba> {
     zamkni(&stav).odstran(id)
 }
 
+#[tauri::command(async)]
+fn miesta(stav: Stav) -> Result<Vec<String>, Chyba> {
+    zamkni(&stav).miesta()
+}
+
+/// Upozornenie k zapísanému dátumu; `None`, keď mu program rozumie.
+#[tauri::command]
+fn skontroluj_datum(text: String) -> Option<String> {
+    if text.trim().is_empty() {
+        return None;
+    }
+    atavia_core::check_date(&text)
+}
+
+#[tauri::command(async)]
+fn uprav_osobu(stav: Stav, id: i64, udaje: PersonData) -> Result<Zmeneny, Chyba> {
+    zamkni(&stav).uprav_osobu(id, &udaje)
+}
+
+#[tauri::command(async)]
+fn pridaj_pribuzneho(
+    stav: Stav,
+    osoba: i64,
+    vztah: Relative,
+    zdroj: RelativeSource,
+    len_jemu: bool,
+) -> Result<Zmeneny, Chyba> {
+    zamkni(&stav).pridaj_pribuzneho(osoba, vztah, &zdroj, len_jemu)
+}
+
+#[tauri::command(async)]
+fn uprav_zvazok(
+    stav: Stav,
+    rodina: i64,
+    druh: String,
+    udalosti: Vec<EventData>,
+) -> Result<Zmeneny, Chyba> {
+    zamkni(&stav).uprav_zvazok(rodina, &druh, &udalosti)
+}
+
+#[tauri::command]
+fn historia(stav: Stav) -> Result<HistoryState, Chyba> {
+    zamkni(&stav).historia()
+}
+
+#[tauri::command(async)]
+fn krok(stav: Stav, spat: bool) -> Result<Zmeneny, Chyba> {
+    zamkni(&stav).krok(spat)
+}
+
+/// Uloží rodokmeň do súboru, ktorý používateľ vyberie. `None` = výber zrušil.
+#[tauri::command(async)]
+fn uloz_subor(app: tauri::AppHandle, stav: Stav) -> Result<Option<Strom>, Chyba> {
+    use std::io::Write;
+    let (id, nazov, obsah) = zamkni(&stav).subor()?;
+    #[cfg(debug_assertions)]
+    let skuska = std::env::var("RODOKMEN_SKUSKA_ULOZ").ok();
+    #[cfg(not(debug_assertions))]
+    let skuska: Option<String> = None;
+    let ciel = match skuska {
+        Some(cesta) => Some(std::path::PathBuf::from(cesta).into()),
+        None => app.dialog().file().set_file_name(nazov).blocking_save_file(),
+    };
+    let Some(ciel) = ciel else {
+        return Ok(None);
+    };
+    let mut volby = tauri_plugin_fs::OpenOptions::new();
+    volby.write(true).create(true).truncate(true);
+    let mut subor = app.fs().open(ciel, volby)?;
+    subor.write_all(&obsah)?;
+    subor.flush()?;
+    // niektoré cloudové úložiská vynútený zápis nepodporujú, súbor je aj tak zapísaný
+    let _ = subor.sync_all();
+    drop(subor);
+    zamkni(&stav).ulozene_mimo(id).map(Some)
+}
+
+#[tauri::command(async)]
+fn zalohy(stav: Stav) -> Result<Vec<BackupInfo>, Chyba> {
+    zamkni(&stav).zalohy()
+}
+
+#[tauri::command(async)]
+fn obnov(stav: Stav, zaloha: String) -> Result<Otvoreny, Chyba> {
+    zamkni(&stav).obnov(&zaloha)
+}
+
 /// Obrázky na adrese `media:/<rodokmeň>/<obrázok>`.
 fn obrazok(app: &tauri::AppHandle, cesta: &str) -> Response<Vec<u8>> {
     let cesta = cesta.trim_matches('/').replace("%2F", "/");
@@ -115,7 +204,17 @@ pub fn run() {
             zahod_odlozeny,
             otvor,
             karta,
-            odstran
+            odstran,
+            miesta,
+            skontroluj_datum,
+            uprav_osobu,
+            pridaj_pribuzneho,
+            uprav_zvazok,
+            historia,
+            krok,
+            uloz_subor,
+            zalohy,
+            obnov
         ])
         .run(tauri::generate_context!())
         .expect("spustenie aplikácie");

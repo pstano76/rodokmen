@@ -1,12 +1,13 @@
 # Rodokmeň
 
 Rodinná aplikácia pre Android 10 a novší. Otvára rodokmene z programov Atavia 2 (`.atavia`, `.ancestry`)
-a Ancestry 1 (`.rodz`, `.rodx`, `.rod`). Verzia 0.1.0 je iba na prezeranie. Nie je to oficiálna verzia Atavie.
+a Ancestry 1 (`.rodz`, `.rodx`, `.rod`). Od verzie 0.2.0 vie aj zapisovať. Nie je to oficiálna verzia Atavie.
 
 - `jadro/`: nezmenené jadro programu Atavia 2, verzia 2.1.26, commit `d99dc06c7cefe147366c320039b4471d14a4ffaa`,
   zdroj https://github.com/nethar/atavia, © Martin "Nethar" Doležal
 - `app/`: vlastná vrstva medzi jadrom a obrazovkami
 - `web/`: vlastné obrazovky, názvy udalostí v `popisy.js` sú prevzaté z Atavie
+- `skusky/`: skúška obrazoviek v prehliadači
 - `.github/workflows/apk.yml`: skúšky a zostavenie APK, výsledok je v časti Releases
 
 Pravidlá a rozhodnutia sú v `ZASADY_VYVOJA.md`. Skutočné rodokmene do repozitára nepatria.
