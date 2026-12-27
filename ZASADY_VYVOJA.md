@@ -1,8 +1,8 @@
 # ZASADY_VYVOJA.md
 
 Projekt: rodinný rodokmeň pre Android na základe programu Atavia 2
-Verzia dokumentu: 0.14 (27.12.2026)
-Stav: 0.7.0 so vzhľadom potvrdená. 0.9.0 s prehľadmi, výberom portrétu a ceruzkami pri častiach karty čaká na skúšku. Synchronizácia ostáva v pláne
+Verzia dokumentu: 0.15 (27.12.2026)
+Stav: 0.7.0 so vzhľadom potvrdená. 0.10.0 s exportom do PDF a GEDCOM a tlačidlami na pridanie príbuzných čaká na skúšku. Synchronizácia ostáva v pláne
 
 ## 1. Rozhodnutia
 
@@ -34,6 +34,8 @@ Stav: 0.7.0 so vzhľadom potvrdená. 0.9.0 s prehľadmi, výberom portrétu a ce
 | R24 | 27.12.2026 | Osoba sa odomyká len v ponuke ⋮, ikona zámku na karte iba ukazuje stav a zamyká. Ceruzka je pri každej časti karty odomknutej osoby | Aby nedošlo k náhodnému odomknutiu |
 | R25 | 27.12.2026 | Odobratý alebo vymenený portrét ostane medzi fotkami a dá sa znova vybrať, terajší je zaškrtnutý | Určil vlastník projektu |
 | R26 | 27.12.2026 | Rýchly odchod: šípka na karte ide rovno na zoznam, v ponuke ⋮ je Iný rodokmeň | Želanie vlastníka projektu |
+| R27 | 27.12.2026 | Dieťa, partner, rodič a súrodenec sa pridávajú tlačidlom priamo v ich časti karty | Vlastník projektu nenašiel, kde sa pridávajú deti |
+| R28 | 27.12.2026 | Do PDF ide karta osoby aj strom. Export má prepínač na skrytie údajov žijúcich, predvolene zapnutý | Určil vlastník projektu |
 
 ## 2. Návrhy, ktoré ešte čakajú na schválenie
 
@@ -76,6 +78,9 @@ Stav: 0.7.0 so vzhľadom potvrdená. 0.9.0 s prehľadmi, výberom portrétu a ce
 29. Výsuvný zoznam nie je zastávka pre gesto Späť, prechodom na inú obrazovku z histórie zmizne.
 30. Gesto Späť sa vracia po jednotlivých obrazovkách. Šípka na karte ide na zoznam, šípka na zozname na rodokmene.
 31. Výročia, časovú os a štatistiky počíta jadro, aplikácia ich len zobrazuje. Odhadnutý rok musí byť na osi vždy rozoznateľný.
+32. Pri skrytí žijúcich ostane v exporte len meno, pohlavie a väzby. Text poznámok a fotky zomrelých sa neskrývajú, okno exportu na to upozorní. Žijúci je ten, kto má v rodokmeni označené, že žije.
+33. PDF kreslí aplikácia v okne knižnicou jsPDF s vlastnými písmami vo `web/pdf` (pripravuje ich `nastroje/pdf.py`). Strom v PDF používa to isté rozmiestnenie ako strom na obrazovke.
+34. GEDCOM vytvára jadro vo verzii 5.5.1. S fotkami vznikne ZIP.
 
 ### Vzhľad (od 0.7.0)
 
@@ -114,7 +119,7 @@ Stav: 0.7.0 so vzhľadom potvrdená. 0.9.0 s prehľadmi, výberom portrétu a ce
 | E4 | Strom na dotyk | Prechod medzi príbuznými ťuknutím. Splnené 27.12.2026 |
 | E5 | Úplné úpravy, väzby, filtre, nastavenia (0.8.0), zámky a karta (0.8.1) | Všetko okrem prameňov sa dá zapísať v mobile. Čaká na skúšku |
 | E6 | Výročia, časová os, štatistiky (0.9.0) | Počty súhlasia s Ataviou na počítači. Čaká na skúšku |
-| E7 | Export do GEDCOM a PDF | GEDCOM z aplikácie otvorí iný program s rovnakým počtom osôb |
+| E7 | Export do GEDCOM a PDF (0.10.0) | GEDCOM z aplikácie otvorí iný program s rovnakým počtom osôb. Čaká na skúšku |
 | E8 | Mapa miest z rodokmeňa, otvorenie miesta v navigácii | Ťuknutie na miesto otvorí navigáciu na správnom mieste |
 | E9 | Pramene a zlúčenie zdvojených osôb | Posledné rozdiely v úpravách oproti počítaču |
 | Plán | Synchronizácia cez Disk Google (časť 9) | Zmeny z telefónu a tabletu sú po dvoch synchronizáciách v oboch |
@@ -185,8 +190,11 @@ Aplikácia 0.8.1, overené 27.12.2026: 14 skúšok na vymyslenej rodine vrátane
 
 Aplikácia 0.9.0, overené 27.12.2026: 15 skúšok na vymyslenej rodine a celé ovládanie v Chrome, svetlý aj tmavý vzhľad. Karel IV: 305 osôb, 174 mužov, 131 žien, 154 rodín, 121 manželstiev, 22 generácií, 79 miest, na časovej osi 286 osôb a 19 bez dátumov.
 
+Aplikácia 0.10.0, overené 27.12.2026: 16 skúšok na vymyslenej rodine a celé ovládanie v Chrome. GEDCOM zo vzorky Karel IV s jednou pridanou žijúcou osobou má 306 osôb, jej dátum narodenia sa pri skrytí do GEDCOM ani PDF nedostal. PDF sa kontroluje čítaním textu späť zo súboru.
+
 Neoverené:
-- verzie 0.8.0 až 0.9.0 na skutočnom zariadení, najmä väčšie písmo a vzhľad opačný než má zariadenie,
+- načítanie GEDCOM v inom rodokmeňovom programe,
+- verzie 0.8.0 až 0.10.0 na skutočnom zariadení, najmä väčšie písmo a vzhľad opačný než má zariadenie,
 - prevod stromov uložených v pôvodnom programe,
 - tablety a telefóny s 32-bitovým systémom, prvé APK je len pre 64-bitové,
 - rýchlosť pri rodokmeni s tisíckami osôb.
@@ -218,6 +226,7 @@ Program pre Windows sa synchronizácie nezúčastní (R17). Z počítača a doň
 
 ## 10. História dokumentu
 
+- 0.15 (27.12.2026): rozhodnutia R27 a R28, pravidlá 32 až 34, verzia 0.10.0.
 - 0.14 (27.12.2026): rozhodnutia R24 až R26, pravidlá 26 a 27 zmenené, 30 a 31 nové, verzia 0.9.0.
 - 0.13 (27.12.2026): rozhodnutia R21 až R23, pravidlá 26 až 29, verzia 0.8.1.
 - 0.12 (27.12.2026): rozhodnutia R16 až R20, pravidlá 20 až 25, nové poradie etáp, synchronizácia len pre telefón a tablet a rozdelenie na časti, verzia 0.8.0.

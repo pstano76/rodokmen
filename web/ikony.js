@@ -9,6 +9,7 @@ const IKONY = {
   strom: "M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4",
   panel: "M3 5h18v14H3zM10 5v14M6 9h1M6 13h1",
   prehlady: "M4 20h16M6 16v-5M12 16V4M18 16V9",
+  pdf: "M5 3h9l5 5v13H5zM14 3v5h5M8 13h8M8 17h5",
   uprav: "M4 20l1-5L16 4l4 4L9 19zM13 7l4 4",
   pridaj: "M12 4v16M4 12h16",
   ano: "M5 12l5 5L19 7",

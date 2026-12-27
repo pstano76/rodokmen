@@ -2,9 +2,9 @@
 //   cargo build -p rodokmen --example most
 //   node skusky/obrazovky.mjs <most> <karelIV.rodz> <priečinok na snímky>
 // Vzorka Karel IV v repozitári nie je. Potrebuje balík playwright-core a Google Chrome.
-import { spawn } from "node:child_process";
+import { spawn, execFileSync } from "node:child_process";
 import { createInterface } from "node:readline";
-import { mkdtempSync, mkdirSync, readFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, copyFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, extname, dirname } from "node:path";
@@ -14,6 +14,8 @@ import assert from "node:assert/strict";
 const { chromium } = createRequire(join(process.cwd(), "x.js"))("playwright-core");
 const WEB = join(dirname(fileURLToPath(import.meta.url)), "../web");
 const [most, vzorka, snimky] = process.argv.slice(2);
+// rovnaké obmedzenia, aké má okno v aplikácii
+const CSP = JSON.parse(readFileSync(join(WEB, "../app/tauri.conf.json"))).app.security.csp;
 mkdirSync(snimky, { recursive: true });
 
 async function spusti(rozmer) {
@@ -48,11 +50,11 @@ async function spusti(rozmer) {
     }
     const f = join(WEB, cesta === "/" ? "index.html" : cesta);
     try {
-      return await r.fulfill({ body: readFileSync(f), contentType: { ".js": "text/javascript", ".css": "text/css", ".html": "text/html", ".svg": "image/svg+xml", ".woff2": "font/woff2" }[extname(f)] ?? "text/plain" });
+      return await r.fulfill({ headers: { "Content-Security-Policy": CSP }, body: readFileSync(f), contentType: { ".js": "text/javascript", ".css": "text/css", ".html": "text/html", ".svg": "image/svg+xml", ".woff2": "font/woff2" }[extname(f)] ?? "text/plain" });
     } catch { return r.fulfill({ status: 404 }); }
   });
   await s.goto("http://app.test/");
-  return { s, volaj, chyby, koniec: async () => { await prehliadac.close(); jadro.stdin.end(); } };
+  return { s, volaj, chyby, von: join(tmp, "von.atavia"), koniec: async () => { await prehliadac.close(); jadro.stdin.end(); } };
 }
 
 const tuk = (s, meno) => s.getByRole("button", { name: meno, exact: true }).filter({ visible: true }).first().click();
@@ -603,7 +605,7 @@ async function upravy() {
   await tuk(s, "Uložiť");
   await text(s, /kniha A/);
   assert.ok(Math.abs(await s.evaluate(() => document.querySelector("#karta").scrollTop) - bolo0) < 80);
-  await tuk(s, "Upraviť: Súrodenci");
+  await s.locator("#karta").getByRole("button", { name: "Pridať súrodenca" }).click();
   await text(s, "Koho pridať?");
   await tuk(s, "Zrušiť");
   await tuk(s, "Upraviť: Rodičia");
@@ -680,7 +682,7 @@ async function upravy() {
   await s.getByRole("button", { name: /^Pridať osobu bez väzby/ }).click();
   await s.getByLabel("Priezvisko", { exact: true }).fill("Samostatná");
   await tuk(s, "Uložiť");
-  await s.locator("#zoznam").waitFor();
+  await s.waitForFunction(() => document.querySelector("#karta h1")?.textContent.includes("Samostatná"));
   assert.equal((await volaj("stromy")).ok[0].osob, osob + 1);
   assert.deepEqual(chyby, []);
   await koniec();
@@ -965,6 +967,139 @@ async function prehlady() {
   }
 }
 
+async function deti() {
+  const { s, volaj, chyby, koniec } = await spusti({ width: 412, height: 892 });
+  const foto = (m) => s.screenshot({ path: join(snimky, `deti-${m}.png`) });
+  const id = async () => s.evaluate(() => otvorena);
+  const karta = async () => (await volaj("karta", { id: await id() })).ok;
+  await tuk(s, "Otvoriť súbor");
+  await s.fill("#hladaj", "karel 1316");
+  await s.locator("#osoby .osoba").first().click();
+  await nadpis(s).waitFor();
+  // dieťa ku konkrétnej manželke, bez otázky na druhého rodiča
+  const pred = await karta();
+  assert.equal(await s.getByRole("button", { name: "Pridať dieťa" }).count(), pred.unions.length);
+  const i = 2;
+  const tlacidlo = s.getByRole("button", { name: "Pridať dieťa" }).nth(i);
+  await tlacidlo.scrollIntoViewIfNeeded();
+  await foto("tlacidla");
+  await tlacidlo.click();
+  await s.getByRole("heading", { name: `Dieťa: ${pred.person.name} a ${pred.unions[i].partner.name}` }).waitFor();
+  await s.getByLabel("Meno", { exact: true }).fill("Nové");
+  await tuk(s, "Uložiť");
+  await s.locator("#karta .osoba", { hasText: "Nové" }).waitFor();
+  const po = await karta();
+  assert.deepEqual(po.unions.map((z) => z.children.length), pred.unions.map((z, j) => z.children.length + (j === i)));
+  // nové dieťa nemá nikoho: partner, dieťa bez druhého rodiča, súrodenec
+  await s.locator("#karta .osoba", { hasText: "Nové" }).click();
+  await s.waitForFunction(() => document.querySelector("#karta h1").textContent.includes("Nové"));
+  await foto("prazdne");
+  await tuk(s, "Pridať dieťa");
+  await s.getByLabel("Meno", { exact: true }).fill("Vnúča");
+  await tuk(s, "Uložiť");
+  await s.locator("#karta .osoba", { hasText: "Vnúča" }).waitFor();
+  assert.equal((await karta()).unions[0].children.length, 1);
+  await tuk(s, "Pridať súrodenca");
+  await s.locator("#okno").getByRole("button", { name: "Súrodenec", exact: true }).click();
+  await s.getByLabel("Meno", { exact: true }).fill("Ďalšie");
+  await tuk(s, "Uložiť");
+  await s.locator("#karta .osoba", { hasText: "Ďalšie" }).waitFor();
+  // osoba bez rodičov: najprv matka, potom otec
+  await s.locator("#karta").getByRole("button", { name: "Ponuka" }).click();
+  await s.getByRole("button", { name: /^Pridať osobu bez väzby/ }).click();
+  await s.getByLabel("Meno", { exact: true }).fill("Sirota");
+  await tuk(s, "Uložiť");
+  await s.waitForFunction(() => document.querySelector("#karta h1")?.textContent.includes("Sirota"));
+  await tuk(s, "Pridať matku");
+  await s.getByLabel("Meno", { exact: true }).fill("Mama");
+  await tuk(s, "Uložiť");
+  await s.locator("#karta .osoba", { hasText: "Mama" }).waitFor();
+  await tuk(s, "Pridať otca");
+  await s.getByLabel("Meno", { exact: true }).fill("Otec");
+  await tuk(s, "Uložiť");
+  await s.locator("#karta .osoba", { hasText: "Otec" }).waitFor();
+  const r = (await karta()).parents;
+  assert.deepEqual([r.length, r[0].father.given, r[0].mother.given], [1, "Otec", "Mama"]);
+  assert.equal(await s.getByRole("button", { name: /^Pridať (otca|matku)$/ }).count(), 0);
+  await tuk(s, "Odomknutá osoba, zamknúť");
+  await s.getByRole("button", { name: "Osoba je zamknutá" }).waitFor();
+  assert.equal(await s.locator(".pridavanie").count(), 0);
+  assert.deepEqual(chyby, []);
+  await koniec();
+}
+
+async function vystupy() {
+  const { s, volaj, chyby, von, koniec } = await spusti({ width: 412, height: 892 });
+  const foto = (m) => s.screenshot({ path: join(snimky, `export-${m}.png`) });
+  const okno = s.locator("#okno");
+  const ponuka = async (co) => { await s.locator("#karta").getByRole("button", { name: "Ponuka" }).click(); await okno.getByRole("button", { name: /^Export/ }).click(); await foto("ponuka"); await okno.getByRole("button", { name: co }).click(); };
+  const uloz = async (sprava) => { await okno.getByRole("button", { name: "Uložiť" }).click(); await s.locator("#ozvena", { hasText: sprava }).waitFor({ timeout: 60000 }); await s.locator("#ozvena").evaluate((e) => { e.hidden = true; }); };
+  const pdf = (meno) => { copyFileSync(`${von}.pdf`, join(snimky, `${meno}.pdf`)); return execFileSync("pdftotext", ["-layout", `${von}.pdf`, "-"]).toString().normalize("NFC"); };
+  const strana = () => { const m = /Page size:\s+([\d.]+) x ([\d.]+)/.exec(execFileSync("pdfinfo", [`${von}.pdf`]).toString()); return [m[1], m[2]].map((x) => Math.round(x * 0.35278)); };
+  await tuk(s, "Otvoriť súbor");
+  await s.fill("#hladaj", "karel 1316");
+  await s.locator("#osoby .osoba").first().click();
+  await nadpis(s).waitFor();
+  // živé dieťa s dátumom, ktorý sa nesmie dostať von
+  const { ok: pridany } = await volaj("pridaj_pribuzneho", { osoba: 161, vztah: { child: { family: (await volaj("karta", { id: 161 })).ok.unions[0].family_id } }, lenJemu: false,
+    zdroj: { new: await s.evaluate(() => { const u = novaOsoba("Female", "Žijúca"); u.names[0].given = "Ľubica"; u.living = true; u.events.push({ ...prazdnaUdalost("birth"), date: "7.8.1977" }); return u; }) } });
+  assert.ok(pridany);
+  await s.evaluate(async () => { await ukazOsobu(161); });
+
+  await ponuka(/^Celý rodokmeň do GEDCOM/);
+  await foto("gedcom");
+  await uloz(/^GEDCOM je uložený: 306 osôb/);
+  let ged = readFileSync(`${von}.ged`, "utf8");
+  assert.equal(ged.match(/^0 @.*@ INDI/gm).length, 306);
+  assert.ok(ged.includes("Ľubica") && !ged.includes("1977"));
+  await ponuka(/^Celý rodokmeň do GEDCOM/);
+  await okno.getByLabel("Skryť údaje žijúcich osôb").uncheck();
+  await uloz(/^GEDCOM je uložený/);
+  ged = readFileSync(`${von}.ged`, "utf8");
+  assert.ok(ged.includes("1977"));
+
+  await ponuka(/^Karta osoby do PDF/);
+  await foto("karta");
+  await okno.getByLabel("Pridať fotky").check();
+  await uloz("PDF je uložené");
+  let t = pdf("karta");
+  assert.deepEqual(strana(), [210, 297]);
+  for (const x of ["Karel IV. Lucemburský", "Eliška Přemyslovna", "Ľubica Žijúca", "Rodičia", "Súrodenci", "Poznámky", "Fotky", "† 29.11.1378"]) assert.ok(t.includes(x), `v PDF chýba: ${x}`);
+  assert.ok(!t.includes("1977"), "dátum žijúcej osoby je skrytý");
+  await ponuka(/^Karta osoby do PDF/);
+  await okno.getByLabel("Skryť údaje žijúcich osôb").uncheck();
+  await uloz("PDF je uložené");
+  assert.ok(pdf("karta-vsetko").includes("7.8.1977"));
+
+  await ponuka(/^Strom do PDF/);
+  for (const [smer, osob] of [["Predkovia", null], ["Potomkovia", null]]) {
+    await s.getByLabel(smer).check();
+    await s.locator("#strom .predok").first().waitFor();
+    await s.waitForTimeout(500);
+    const mena = await s.locator("#strom .predok b").allTextContents();
+    await tuk(s, "Uložiť strom do PDF");
+    await okno.getByText("Papier").waitFor();
+    await foto(`strom-${smer}`);
+    await uloz("PDF je uložené");
+    t = pdf(`strom-${smer}`).replace(/\s+/g, "");
+    for (const m of mena) { const slovo = m.split(/\s+/)[0]; assert.ok(t.includes(slovo), `v strome chýba ${m}`); }
+    assert.ok(t.includes(`${smer}:KarelIV.`) && !t.includes("1977"));
+    console.log("  PDF strom", smer, "osôb:", mena.length, "list mm:", strana().join(" × "));
+  }
+  for (const [papier, cakane] of [["A3", [420, 297]], ["A4", [297, 210]]]) {
+    await tuk(s, "Uložiť strom do PDF");
+    await okno.getByLabel(papier, { exact: true }).check();
+    await uloz("PDF je uložené");
+    assert.deepEqual(strana(), cakane);
+  }
+  assert.deepEqual(chyby, []);
+  await koniec();
+}
+
+await deti();
+console.log("deti v poriadku");
+await vystupy();
+console.log("export v poriadku");
 await prehlady();
 console.log("prehľady v poriadku");
 await karta();

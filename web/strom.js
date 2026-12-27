@@ -200,7 +200,8 @@ async function ukazStrom(id, smer) {
   $("strom").replaceChildren(
     p("div", { class: "lista" },
       p("button", { class: "ikona", "aria-label": "Späť", klik: () => history.back() }, ikona("spat")),
-      prepinac("Smer stromu", { predkovia: "Predkovia", potomkovia: "Potomkovia" }, smer, prepni)),
+      prepinac("Smer stromu", { predkovia: "Predkovia", potomkovia: "Potomkovia" }, smer, prepni),
+      p("button", { class: "ikona", "aria-label": "Uložiť strom do PDF", title: "Uložiť strom do PDF", klik: () => exportStromu(id, smer) }, ikona("pdf"))),
     plocha,
     p("div", { class: "spodok" },
       p("span", {}, predkovia

@@ -1,6 +1,6 @@
 [package]
 name = "rodokmen"
-version = "0.9.0"
+version = "0.10.0"
 description = "Rodinný rodokmeň pre Android nad jadrom Atavia 2"
 edition = "2024"
 license = "GPL-3.0-or-later"
@@ -21,6 +21,4 @@ serde_json = "1"
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 tauri-plugin-fs = "2"
-
-[dev-dependencies]
 zip = "9"

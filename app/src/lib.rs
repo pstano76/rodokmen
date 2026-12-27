@@ -12,8 +12,8 @@ use atavia_core::safety::BackupInfo;
 use atavia_core::timeline::TimelineData;
 use atavia_core::{EventData, HistoryState, PersonData, Relative, RelativeSource};
 use kniznica::{
-    Chyba, Kniznica, NovaFotka, Otvoreny, Podklad, Potomok, Predok, Rozdiel, Skupina, Strom, Vazba,
-    Zmeneny,
+    Chyba, Gedcom, Kniznica, NovaFotka, Otvoreny, Podklad, Potomok, Predok, Rozdiel, Skupina,
+    Strom, Vazba, Zmeneny, nazov_suboru,
 };
 use tauri::http::{Response, StatusCode};
 use tauri::{Manager, State};
@@ -275,11 +275,9 @@ fn krok(stav: Stav, spat: bool) -> Result<Zmeneny, Chyba> {
     zamkni(&stav).krok(spat)
 }
 
-/// Uloží rodokmeň do súboru, ktorý používateľ vyberie. `None` = výber zrušil.
-#[tauri::command(async)]
-fn uloz_subor(app: tauri::AppHandle, stav: Stav) -> Result<Option<Strom>, Chyba> {
+/// Zapíše súbor tam, kam používateľ vyberie. `false` = výber zrušil.
+fn zapis_von(app: &tauri::AppHandle, nazov: &str, obsah: &[u8]) -> Result<bool, Chyba> {
     use std::io::Write;
-    let (id, nazov, obsah) = zamkni(&stav).subor()?;
     #[cfg(debug_assertions)]
     let skuska = std::env::var("RODOKMEN_SKUSKA_ULOZ").ok();
     #[cfg(not(debug_assertions))]
@@ -293,17 +291,48 @@ fn uloz_subor(app: tauri::AppHandle, stav: Stav) -> Result<Option<Strom>, Chyba>
             .blocking_save_file(),
     };
     let Some(ciel) = ciel else {
-        return Ok(None);
+        return Ok(false);
     };
     let mut volby = tauri_plugin_fs::OpenOptions::new();
     volby.write(true).create(true).truncate(true);
     let mut subor = app.fs().open(ciel, volby)?;
-    subor.write_all(&obsah)?;
+    subor.write_all(obsah)?;
     subor.flush()?;
     // niektoré cloudové úložiská vynútený zápis nepodporujú, súbor je aj tak zapísaný
     let _ = subor.sync_all();
-    drop(subor);
+    Ok(true)
+}
+
+/// Uloží rodokmeň do súboru, ktorý používateľ vyberie. `None` = výber zrušil.
+#[tauri::command(async)]
+fn uloz_subor(app: tauri::AppHandle, stav: Stav) -> Result<Option<Strom>, Chyba> {
+    let (id, nazov, obsah) = zamkni(&stav).subor()?;
+    if !zapis_von(&app, &nazov, &obsah)? {
+        return Ok(None);
+    }
     zamkni(&stav).ulozene_mimo(id).map(Some)
+}
+
+/// `None` = výber miesta používateľ zrušil.
+#[tauri::command(async)]
+fn uloz_gedcom(
+    app: tauri::AppHandle,
+    stav: Stav,
+    fotky: bool,
+    skry: bool,
+) -> Result<Option<Gedcom>, Chyba> {
+    let g = zamkni(&stav).gedcom(fotky, skry)?;
+    Ok(zapis_von(&app, &g.nazov, &g.obsah)?.then_some(g))
+}
+
+/// PDF pripravené v okne, `data` v base64.
+#[tauri::command(async)]
+fn uloz_pdf(app: tauri::AppHandle, nazov: String, data: String) -> Result<bool, Chyba> {
+    use base64::Engine;
+    let obsah = base64::engine::general_purpose::STANDARD
+        .decode(data)
+        .map_err(|e| Chyba::Ina(e.to_string()))?;
+    zapis_von(&app, &format!("{}.pdf", nazov_suboru(&nazov)), &obsah)
 }
 
 #[tauri::command(async)]
@@ -415,6 +444,8 @@ pub fn run() {
             historia,
             krok,
             uloz_subor,
+            uloz_gedcom,
+            uloz_pdf,
             zalohy,
             obnov
         ])

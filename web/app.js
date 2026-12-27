@@ -467,7 +467,8 @@ const oddiel = (nadpis, ...obsah) => {
 };
 const zoznamUdajov = (udaje) => udaje.length > 0 && p("dl", {}, udaje);
 
-function udalost(u) {
+/** Názov a text udalosti, rovnaký na karte aj v PDF. */
+function udalostText(u) {
   const popis = (d) => POPISY.details[`${d.kind}.${u.kind}`] ?? POPISY.details[d.kind] ?? d.kind;
   const riadky = [
     [u.date, u.place].filter(Boolean).join(", "),
@@ -476,8 +477,16 @@ function udalost(u) {
     u.unverified && `neoverené${u.verify_note ? `: ${u.verify_note}` : ""}`,
     u.citations.length && tvar(u.citations.length, "prameň", "pramene", "prameňov"),
   ].filter(Boolean);
-  return udaj(POPISY.events[u.kind] ?? u.kind, riadky.join("\n") || "bez podrobností");
+  return [POPISY.events[u.kind] ?? u.kind, riadky.join("\n") || "bez podrobností"];
 }
+const udalost = (u) => udaj(...udalostText(u));
+function nazovUdaja(a) {
+  const n = /^custom(\d+)$/.exec(a.kind);
+  return a.label ?? POPISY.attributes[a.kind] ?? (n ? `Vlastný údaj ${n[1]}` : a.kind);
+}
+/** Tlačidlá na pridanie príbuzného priamo v časti, kam patrí. */
+const pridavanie = (k, ...tlacidla) => !k.locked && p("div", { class: "pridavanie" }, tlacidla.filter(Boolean).map(([text, klik]) =>
+  p("button", { class: "tlacidlo", klik }, ikona("pridaj"), text)));
 
 const NAZVY_MIEN = { Birth: "Rodné meno", Married: "Meno po sobáši", Nickname: "Prezývka", Primary: "Ďalšie meno" };
 const celeMeno = (m) => [m.prefix_title, m.given, m.surname, m.suffix_title].filter(Boolean).join(" ");
@@ -582,10 +591,11 @@ function obsahKarty(k) {
   const hlavne = k.names.find((m) => m.kind === "Primary") ?? k.names[0];
   const ineMena = k.names.filter((m) => m !== hlavne && celeMeno(m))
     .map((m) => udaj(NAZVY_MIEN[m.kind] ?? "Ďalšie meno", celeMeno(m)));
-  const vlastny = (a) => {
-    const n = /^custom(\d+)$/.exec(a.kind);
-    return a.label ?? POPISY.attributes[a.kind] ?? (n ? `Vlastný údaj ${n[1]}` : a.kind);
-  };
+  const rodic = chybajuciRodic(k);
+  const pridajRodica = rodic && [rodic.sex === "Male" ? "Pridať otca" : "Pridať matku", () => pridajPribuzneho(k, "rodic")];
+  const pridajSurodenca = ["Pridať súrodenca", () => koho(k, ["surodenec", "nevlastny"])];
+  // tlačidlá len raz: pri rodine, z ktorej osoba pochádza
+  const vlastna = k.parents.find((r) => r.relation === "birth") ?? k.parents[0];
   const skupina = (nadpis, ludia, on, ona) => (ludia.length ? [p("h3", {}, nadpis), ...ludia.map((x) => pribuzny(x, podlaPohlavia(x, on, ona)))] : []);
   return [
     p("div", { class: "hlavicka" },
@@ -598,17 +608,25 @@ function obsahKarty(k) {
         k.groups.length > 0 && p("p", { class: "tlmeny" }, k.groups.join(", ")))),
     ...k.parents.map((r) => cast("Rodičia", oddiel(POPISY.relations[r.relation] || "Rodičia",
       r.father && pribuzny(r.father, `otec${vztahRodica(r.father_relation)}`),
-      r.mother && pribuzny(r.mother, `matka${vztahRodica(r.mother_relation)}`)), k, () => upravRodicov(k))),
+      r.mother && pribuzny(r.mother, `matka${vztahRodica(r.mother_relation)}`),
+      r === vlastna && pridajRodica && pridavanie(k, pridajRodica)), k, () => upravRodicov(k))),
+    !vlastna && !k.locked && cast("Rodičia", oddiel("Rodičia", pridavanie(k, pridajRodica, ["Pridať matku", () => pridajPribuzneho(k, "matka")])), k),
     ...k.parents.map((r) => cast("Súrodenci", oddiel(r.relation === "birth" ? "Súrodenci" : `Súrodenci: ${(POPISY.relations[r.relation] ?? "").toLowerCase()}`,
       r.siblings.map((x) => pribuzny(x, podlaPohlavia(x, "brat", "sestra"))),
       skupina("Nevlastní po otcovi", r.paternal_half_siblings, "brat", "sestra"),
-      skupina("Nevlastní po matke", r.maternal_half_siblings, "brat", "sestra")), k, () => koho(k, ["surodenec", "nevlastny"]))),
+      skupina("Nevlastní po matke", r.maternal_half_siblings, "brat", "sestra"),
+      r === vlastna && pridavanie(k, pridajSurodenca)), k)),
+    !vlastna && !k.locked && cast("Súrodenci", oddiel("Súrodenci", pridavanie(k, pridajSurodenca)), k),
     ...k.unions.map((z) => cast("Partneri a deti", oddiel(POPISY.unions[z.kind] ?? "Partneri",
       z.partner ? pribuzny(z.partner) : p("p", { class: "udaj tlmeny" }, "Partner nie je zapísaný"),
       zoznamUdajov(z.events.map(udalost)),
-      skupina("Deti", z.children, "syn", "dcéra")), k, () => upravZvazok(k, z), "Upraviť vzťah a sobáš")),
+      skupina("Deti", z.children, "syn", "dcéra"),
+      pridavanie(k, ["Pridať dieťa", () => pridajPribuzneho(k, "dieta", z)], z === k.unions.at(-1) && ["Pridať partnera", () => pridajPribuzneho(k, "partner")])),
+    k, () => upravZvazok(k, z), "Upraviť vzťah a sobáš")),
+    !k.unions.length && !k.locked && cast("Partneri a deti", oddiel("Partneri a deti",
+      pridavanie(k, ["Pridať dieťa", () => pridajPribuzneho(k, "dieta")], ["Pridať partnera", () => pridajPribuzneho(k, "partner")])), k),
     cast("Život", oddiel("Život", zoznamUdajov([...ineMena, ...k.events.map(udalost)])), k, () => upravOsobu(k, "Narodenie")),
-    cast("Údaje", oddiel("Ďalšie údaje", zoznamUdajov(k.attributes.map((a) => udaj(vlastny(a), a.value)))), k, () => upravOsobu(k, "Ďalšie údaje a kontakty")),
+    cast("Údaje", oddiel("Ďalšie údaje", zoznamUdajov(k.attributes.map((a) => udaj(nazovUdaja(a), a.value)))), k, () => upravOsobu(k, "Ďalšie údaje a kontakty")),
     cast("Poznámky", oddiel("Poznámky", k.notes.map((n) => p("p", { class: "udaj" }, n.kind === "registry" ? `Matriky: ${n.text}` : n.text))), k, () => upravOsobu(k, "Poznámky")),
     oddielFotiek(k),
   ].filter(Boolean);
@@ -672,6 +690,7 @@ async function ponuka() {
       : [{ ikona: "domov", text: "Nastaviť ako úvodnú osobu", popis: o.meno }, () => nastavUvodnu(o.id)]),
     [{ ikona: "osoba", text: "Pridať osobu bez väzby", popis: "Príbuzných pridávaj radšej z karty osoby" }, pridajSamostatnu],
     [{ ikona: "uloz", text: "Uložiť súbor", popis: strom.neulozene ? "Pre počítač alebo ako záloha. Máš neuložené zmeny." : "Pre počítač alebo ako záloha" }, ulozSubor],
+    [{ ikona: "pdf", text: "Export", popis: "PDF na tlač, GEDCOM pre iné programy" }, ponukaExportu],
     [{ ikona: "zalohy", text: "Zálohy", popis: "Vrátiť starší stav" }, zalohy],
     [{ ikona: "vymen", text: "Nahradiť novším súborom", popis: "Napríklad po úpravách v počítači" }, nahradSuborom],
     [{ ikona: "nastavenia", text: "Nastavenia", popis: "Zámok osôb, vzhľad, o programe" }, otvorNastavenia],

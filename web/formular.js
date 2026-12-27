@@ -40,7 +40,8 @@ function prepinac(nazov, moznosti, vybrane, zmena) {
 const skupinaPoli = (nadpis, ...deti) => p("section", { class: "oddiel policka" }, p("h2", {}, nadpis), deti);
 
 /** Otvorí formulár. `uloz` vráti `Zmeneny`, alebo `null`, keď si to používateľ rozmyslel. */
-async function otvorFormular(nadpis, obsah, uloz, naKartu) {
+/** `ukazNovu`: po uložení otvoriť kartu novej osoby namiesto návratu tam, odkiaľ formulár prišiel. */
+async function otvorFormular(nadpis, obsah, uloz, naKartu, ukazNovu) {
   const zoznamMiest = await invoke("miesta").catch(() => []);
   const tlacidlo = p("button", { class: "tlacidlo hlavne", form: "formular" }, "Uložiť");
   const form = p("form", { id: "formular", class: "obsah" }, obsah,
@@ -57,6 +58,10 @@ async function otvorFormular(nadpis, obsah, uloz, naKartu) {
       formular = null;
       prevezmi(vysledok);
       ozvena(vysledok.historia.undo);
+      if (ukazNovu) {
+        history.replaceState({ ...history.state, stav: "osoba", id: vysledok.osoba }, "");
+        return void ukazOsobu(vysledok.osoba);
+      }
       history.back(); // popstate prekreslí kartu
     } catch (x) {
       await ohlas(x);
@@ -303,12 +308,14 @@ async function upravOsobu(k, naCast) {
 }
 
 /** Pridanie rodiča, partnera alebo dieťaťa: nová osoba, alebo niekto, kto už v rodokmeni je. */
-async function pridajPribuzneho(k, druh) {
+/** `keZvazku`: zväzok, ku ktorému dieťa patrí, ak je už jasný. */
+async function pridajPribuzneho(k, druh, keZvazku) {
   let vztah = druh, sex, zaklad = "", nadpis;
-  if (druh === "rodic") {
+  if (druh === "rodic" || druh === "matka") {
     const chyba = chybajuciRodic(k);
     if (!chyba) return;
     ({ sex, vztah } = chyba);
+    if (druh === "matka") sex = "Female"; // keď nie je zapísaný nikto, dá sa začať aj matkou
     zaklad = priezviskoRodicov(k);
     nadpis = sex === "Male" ? "Pridať otca" : "Pridať matku";
   } else if (druh === "partner") {
@@ -328,8 +335,8 @@ async function pridajPribuzneho(k, druh) {
       if (rodicia[v].sex !== "Male") zaklad = "";
     }
   } else {
-    let zvazok = k.unions[0] ?? null;
-    if (k.unions.length > 1) {
+    let zvazok = keZvazku ?? k.unions[0] ?? null;
+    if (!keZvazku && k.unions.length > 1) {
       const v = await vyberMoznost("Kto je druhý rodič?", [
         ...k.unions.map((z) => z.partner?.name || "Partner nie je zapísaný"), "Niekto iný, doplním neskôr"]);
       if (v === null) return;
@@ -399,7 +406,7 @@ async function pridajSamostatnu() {
       return null;
     }
     return invoke("nova_osoba", { udaje: u });
-  }, otvorena);
+  }, otvorena, true);
 }
 
 function upravZvazok(k, z) {

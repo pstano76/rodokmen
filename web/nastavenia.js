@@ -23,6 +23,8 @@ async function zmenNastavenie(zmena) {
 }
 
 const NOVINKY = [
+  "Tlačidlá na pridanie dieťaťa, partnera, rodiča a súrodenca priamo na karte",
+  "Export: GEDCOM pre iné programy, karta osoby a strom do PDF",
   "Prehľady: výročia, časová os, štatistiky",
   "Odobratý portrét ostane medzi fotkami a dá sa znova vybrať",
   "Ceruzka pri každej časti karty, odomykanie v ponuke, rýchly odchod na iný rodokmeň",

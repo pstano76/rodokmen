@@ -99,6 +99,18 @@ fn main() {
                 std::fs::write(&a[3], obsah)?;
                 k.ulozene_mimo(id)
             })),
+            "uloz_gedcom" => von(k.gedcom(z(&u["fotky"]), z(&u["skry"])).and_then(|g| {
+                std::fs::write(format!("{}.ged", a[3]), &g.obsah)?;
+                Ok(g)
+            })),
+            "uloz_pdf" => {
+                use base64::Engine;
+                let data = base64::engine::general_purpose::STANDARD
+                    .decode(u["data"].as_str().unwrap())
+                    .unwrap();
+                std::fs::write(format!("{}.pdf", a[3]), data).unwrap();
+                json!({ "ok": true })
+            }
             "zalohy" => von(k.zalohy()),
             "obnov" => von(k.obnov(u["zaloha"].as_str().unwrap())),
             "obrazok" => {

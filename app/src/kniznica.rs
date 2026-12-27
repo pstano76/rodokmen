@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 
 use atavia_core::calendar::anniversaries::{Anniversary, AnniversaryFilter};
 use atavia_core::calendar::{TreeStatistics, Ymd};
+use atavia_core::gedcom::{GedcomExport, GedcomExportOptions, GedcomVersion};
 use atavia_core::legacy::LegacyError;
 use atavia_core::media::{MediaEdit, MediaItem, NewMedia, PortraitChange};
 use atavia_core::model::ChildRelation;
@@ -81,6 +82,48 @@ pub struct Otvoreny {
     /// Úvodná osoba, ak je nastavená.
     pub uvodna: Option<i64>,
     pub upozornenia: Vec<String>,
+}
+
+/// Hotový export na uloženie.
+#[derive(Debug, Serialize)]
+pub struct Gedcom {
+    pub nazov: String,
+    #[serde(skip)]
+    pub obsah: Vec<u8>,
+    pub osob: usize,
+    pub rodin: usize,
+    pub fotiek: usize,
+}
+
+fn zabal(ged: &str, vystup: &GedcomExport) -> zip::result::ZipResult<Vec<u8>> {
+    use std::io::Write;
+    let mut z = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    let text = zip::write::SimpleFileOptions::default();
+    // fotky sú už zbalené, ďalšie balenie by len zdržiavalo
+    let fotky = text.compression_method(zip::CompressionMethod::Stored);
+    z.start_file(ged, text)?;
+    z.write_all(&vystup.bytes())?;
+    for (cesta, data) in &vystup.files {
+        z.start_file(cesta.replace('\\', "/"), fotky)?;
+        z.write_all(data)?;
+    }
+    Ok(z.finish()?.into_inner())
+}
+
+/// Názov použiteľný ako meno súboru, bez prípony.
+pub fn nazov_suboru(nazov: &str) -> String {
+    let n: String = nazov
+        .chars()
+        .map(|c| {
+            if c.is_control() || "\\/:*?\"<>|".contains(c) {
+                '_'
+            } else {
+                c
+            }
+        })
+        .collect();
+    let n = n.trim().trim_matches('.').trim();
+    if n.is_empty() { "Rodokmeň" } else { n }.to_string()
 }
 
 /// Viac krokov jadra, ktoré sú pre človeka jedna zmena. Späť a Znova ich prejde naraz.
@@ -984,21 +1027,35 @@ impl Kniznica {
             .map_err(Chyba::from)
             .and_then(|()| Ok(std::fs::read(&tmp)?));
         let _ = std::fs::remove_file(&tmp);
-        let nazov: String = store
-            .tree_info()?
-            .name
-            .chars()
-            .map(|c| {
-                if c.is_control() || "\\/:*?\"<>|".contains(c) {
-                    '_'
-                } else {
-                    c
-                }
-            })
-            .collect();
-        let nazov = nazov.trim().trim_matches('.').trim();
-        let nazov = if nazov.is_empty() { "Rodokmeň" } else { nazov };
+        let nazov = nazov_suboru(&store.tree_info()?.name);
         Ok((id, format!("{nazov}.atavia"), obsah?))
+    }
+
+    /// Celý rodokmeň vo formáte GEDCOM 5.5.1, ktorý čítajú iné rodokmeňové programy.
+    /// S fotkami je to ZIP: súbor `.ged` a vedľa neho priečinok s fotkami.
+    pub fn gedcom(&self, fotky: bool, skry_zijucich: bool) -> Result<Gedcom, Chyba> {
+        let store = self.store()?;
+        let vystup = store.export_gedcom(&GedcomExportOptions {
+            version: GedcomVersion::V551,
+            embedded_media: fotky,
+            linked_media: false,
+            private_living: skry_zijucich,
+            media_dir: "fotky".into(),
+        })?;
+        let nazov = nazov_suboru(&store.tree_info()?.name);
+        let zip = fotky && !vystup.files.is_empty();
+        let obsah = if zip {
+            zabal(&format!("{nazov}.ged"), &vystup).map_err(std::io::Error::other)?
+        } else {
+            vystup.bytes()
+        };
+        Ok(Gedcom {
+            nazov: format!("{nazov}.{}", if zip { "zip" } else { "ged" }),
+            obsah,
+            osob: vystup.people,
+            rodin: vystup.families,
+            fotiek: vystup.files.len(),
+        })
     }
 
     /// Súbor sa podarilo uložiť mimo aplikácie.

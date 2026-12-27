@@ -49,6 +49,7 @@ for p in meta["packages"]:
 pridaj("písma Noto Sans", citaj("jadro/atavia-core/fonts/OFL.txt"))
 for x in ("Brygada-1918", "Alegreya-Sans"):
     pridaj(f"písmo {x.replace('-', ' ')}", citaj(f"web/pisma/OFL-{x}.txt"))
+pridaj("jsPDF 4.2.1 (https://github.com/parallax/jsPDF)", citaj("web/pdf/LICENSE-jsPDF.txt"))
 pridaj("písmo AtaviaSymbols (z DejaVu)", citaj("jadro/atavia-core/fonts/DejaVu-LICENSE.txt"))
 
 ciara = "\n\n" + "=" * 60 + "\n"

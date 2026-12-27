@@ -739,3 +739,70 @@ fn prehlady() {
     );
     std::fs::remove_dir_all(p).unwrap();
 }
+
+/// GEDCOM ide načítať späť, počty sedia a údaje žijúcich sa na želanie nedostanú von.
+#[test]
+fn gedcom_a_skryti_zijuci() {
+    let p = priecinok("gedcom");
+    let mut k = Kniznica::nova(p.clone()).unwrap();
+    k.odloz(&rodz(None)).unwrap();
+    let o = k.preved(None).unwrap();
+    let peter = o.osoby.iter().find(|x| x.given == "Peter").unwrap().id;
+    let udaje = PersonData {
+        sex: Some(Sex::Female),
+        living: true,
+        names: vec![Name {
+            given: "Žofia".into(),
+            surname: "Žijúca".into(),
+            kind: NameKind::Primary,
+            ..Default::default()
+        }],
+        events: vec![EventData {
+            kind: "birth".into(),
+            date: "3.1.1950".into(),
+            place: "Tajná Lehota".into(),
+            ..Default::default()
+        }],
+        notes: vec![atavia_core::card::CardNote {
+            kind: "note".into(),
+            text: "Súkromná poznámka".into(),
+        }],
+        ..Default::default()
+    };
+    k.pridaj_pribuzneho(
+        peter,
+        Relative::Child { family: None },
+        &RelativeSource::New(udaje),
+        false,
+    )
+    .unwrap();
+
+    let g = k.gedcom(false, false).unwrap();
+    let text = String::from_utf8(g.obsah).unwrap();
+    assert!(
+        g.nazov.ends_with(".ged") && g.osob == 4,
+        "{} {}",
+        g.nazov,
+        g.osob
+    );
+    assert!(text.starts_with("0 HEAD") && text.contains("5.5.1") && text.contains("1950"));
+    assert!(text.contains("Tajná Lehota") && text.contains("Súkromná poznámka"));
+
+    let g = k.gedcom(false, true).unwrap();
+    let text = String::from_utf8(g.obsah).unwrap();
+    assert_eq!(text.matches(" INDI").count(), 4);
+    assert!(text.contains("Žofia") && text.contains("2 SURN Žijúca"));
+    for tajne in ["1950", "Tajná Lehota", "Súkromná poznámka"] {
+        assert!(!text.contains(tajne), "uniklo: {tajne}");
+    }
+
+    let g = k.gedcom(true, true).unwrap();
+    assert!(g.nazov.ends_with(".zip") && g.fotiek > 0);
+    let z = zip::ZipArchive::new(std::io::Cursor::new(g.obsah)).unwrap();
+    assert_eq!(z.len(), g.fotiek + 1);
+    assert!(
+        z.file_names().any(|n| n.unwrap().ends_with(".ged"))
+            && z.file_names().any(|n| n.unwrap().starts_with("fotky/"))
+    );
+    std::fs::remove_dir_all(p).unwrap();
+}
