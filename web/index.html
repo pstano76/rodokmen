@@ -12,12 +12,16 @@
   <section id="zoznam" class="zoznam" aria-label="Osoby">
     <header>
       <div class="lista">
-        <button id="domov" class="ikona" aria-label="Späť na rodokmene">←</button>
+        <button id="domov" class="ikona" aria-label="Späť na rodokmene" data-ikona="spat"></button>
         <h1 id="nazov"></h1>
         <span class="vypln"></span>
-        <button id="ponuka" class="ikona" aria-label="Ponuka">⋮</button>
+        <button id="ponuka" class="ikona" aria-label="Ponuka" data-ikona="ponuka"></button>
       </div>
-      <input id="hladaj" type="search" placeholder="Hľadať meno alebo rok" aria-label="Hľadať osobu" autocomplete="off" autocapitalize="none" spellcheck="false">
+      <div class="hladanie">
+        <input id="hladaj" type="search" placeholder="Hľadať meno alebo rok" aria-label="Hľadať osobu" autocomplete="off" autocapitalize="none" spellcheck="false">
+        <button id="filter" class="ikona" aria-label="Filtre" aria-pressed="false" data-ikona="filter"></button>
+      </div>
+      <div id="filtre" class="filtre" hidden></div>
       <p id="pocet" class="pocet" aria-live="polite"></p>
     </header>
     <div class="telo">
@@ -28,15 +32,19 @@
   <section id="karta" class="karta" aria-label="Karta osoby"></section>
 </div>
 <div id="strom" class="strom-obrazovka" hidden></div>
+<div id="nastavenia" class="nastavenia" hidden></div>
 <div id="prehliadac" class="prehliadac" hidden></div>
 <div id="praca" class="praca" hidden><p id="praca-text" role="status"></p></div>
 <div id="ozvena" class="ozvena" role="status" hidden></div>
 <dialog id="okno"></dialog>
+<script src="ikony.js"></script>
 <script src="popisy.js"></script>
 <script src="udaje.js"></script>
 <script src="formular.js"></script>
 <script src="fotky.js"></script>
 <script src="strom.js"></script>
+<script src="nastavenia.js"></script>
+<script src="filtre.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

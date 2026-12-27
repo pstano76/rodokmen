@@ -4,7 +4,7 @@ use std::io::Write;
 use std::path::PathBuf;
 
 use atavia_core::{EventData, Name, NameKind, PersonData, Relative, RelativeSource, Sex};
-use rodokmen_lib::kniznica::{Chyba, Kniznica};
+use rodokmen_lib::kniznica::{Chyba, Kniznica, Vazba};
 
 const XML: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <Ancestry><Version><MajorVersion>1</MajorVersion><MinorVersion>0</MinorVersion><Release>21</Release><Build>86</Build></Version>
@@ -40,13 +40,19 @@ fn prevedie_ukaze_a_znova_otvori() {
     let mut k = Kniznica::nova(p.clone()).unwrap();
     k.odloz(&rodz(None)).unwrap();
     let o = k.preved(None).unwrap();
-    assert_eq!((o.strom.nazov.as_str(), o.strom.osob, o.strom.heslo), ("Skúšobní", 3, false));
+    assert_eq!(
+        (o.strom.nazov.as_str(), o.strom.osob, o.strom.heslo),
+        ("Skúšobní", 3, false)
+    );
     let peter = o.osoby.iter().find(|x| x.given == "Peter").unwrap().id;
     assert_eq!(o.vybrana, Some(peter));
     let karta = k.karta(peter).unwrap();
     let otec = karta.parents[0].father.as_ref().unwrap();
     assert_eq!(otec.name, "Ján Skúšobný");
-    assert_eq!(k.obrazok(o.strom.id, otec.portrait.unwrap()).unwrap().1, b"PORTRET");
+    assert_eq!(
+        k.obrazok(o.strom.id, otec.portrait.unwrap()).unwrap().1,
+        b"PORTRET"
+    );
     assert!(k.obrazok(o.strom.id + 1, otec.portrait.unwrap()).is_none());
 
     // po novom spustení aplikácie
@@ -57,7 +63,8 @@ fn prevedie_ukaze_a_znova_otvori() {
     std::fs::remove_file(p.join("zoznam.json")).unwrap();
     assert_eq!(k.stromy().len(), 1);
     // výstup sa dá znova vložiť ako .atavia
-    k.odloz(&std::fs::read(p.join("1.atavia")).unwrap()).unwrap();
+    k.odloz(&std::fs::read(p.join("1.atavia")).unwrap())
+        .unwrap();
     assert_eq!(k.preved(None).unwrap().strom.id, 2);
     k.odstran(1).unwrap();
     assert_eq!(k.stromy().iter().map(|s| s.id).collect::<Vec<_>>(), [2]);
@@ -77,7 +84,8 @@ fn heslo_sa_pyta_a_ostane() {
     assert_eq!(k.otvor(id, Some("zlé")).unwrap_err(), Chyba::HesloZle);
     assert_eq!(k.otvor(id, Some("tajné")).unwrap().osoby.len(), 3);
     // zaheslovaný .atavia ako vstup
-    k.odloz(&std::fs::read(p.join("1.atavia")).unwrap()).unwrap();
+    k.odloz(&std::fs::read(p.join("1.atavia")).unwrap())
+        .unwrap();
     assert_eq!(k.preved(None).unwrap_err(), Chyba::HesloTreba);
     assert_eq!(k.preved(Some("zlé")).unwrap_err(), Chyba::HesloZle);
     assert!(k.preved(Some("tajné")).unwrap().strom.heslo);
@@ -92,7 +100,13 @@ fn cudzi_a_poskodeny_subor_nic_nenechaju() {
     useknuty.truncate(useknuty.len() / 2);
     let mut databaza = b"SQLite format 3\0".to_vec();
     databaza.resize(4096, 7);
-    for zly in [b"\xFF\xD8\xFF\xE0 obrazok".to_vec(), Vec::new(), b"ahoj".to_vec(), useknuty, databaza] {
+    for zly in [
+        b"\xFF\xD8\xFF\xE0 obrazok".to_vec(),
+        Vec::new(),
+        b"ahoj".to_vec(),
+        useknuty,
+        databaza,
+    ] {
         k.odloz(&zly).unwrap();
         assert!(matches!(k.preved(None), Err(Chyba::Ina(_))));
         assert!(k.stromy().is_empty());
@@ -107,8 +121,18 @@ fn nova(meno: &str, sex: Sex) -> RelativeSource {
     RelativeSource::New(PersonData {
         sex: Some(sex),
         living: true,
-        names: vec![Name { given: meno.into(), surname: "Skúšobný".into(), kind: NameKind::Primary, ..Default::default() }],
-        events: vec![EventData { kind: "birth".into(), date: "1.2.1950".into(), place: "Žilina".into(), ..Default::default() }],
+        names: vec![Name {
+            given: meno.into(),
+            surname: "Skúšobný".into(),
+            kind: NameKind::Primary,
+            ..Default::default()
+        }],
+        events: vec![EventData {
+            kind: "birth".into(),
+            date: "1.2.1950".into(),
+            place: "Žilina".into(),
+            ..Default::default()
+        }],
         ..Default::default()
     })
 }
@@ -123,20 +147,52 @@ fn zapise_vrati_ulozi_a_obnovi() {
     let peter = o.osoby.iter().find(|x| x.given == "Peter").unwrap().id;
     assert!(k.zalohy().unwrap().is_empty());
 
-    let z = k.pridaj_pribuzneho(peter, Relative::Partner, &nova("Eva", Sex::Female), false).unwrap();
-    assert_eq!((z.osoby.len(), z.strom.osob, z.strom.neulozene), (4, 4, true));
+    let z = k
+        .pridaj_pribuzneho(peter, Relative::Partner, &nova("Eva", Sex::Female), false)
+        .unwrap();
+    assert_eq!(
+        (z.osoby.len(), z.strom.osob, z.strom.neulozene),
+        (4, 4, true)
+    );
     assert!(z.historia.undo.is_some());
     assert_eq!(k.zalohy().unwrap().len(), 1);
     let rodina = k.karta(peter).unwrap().unions[0].family_id;
-    k.pridaj_pribuzneho(peter, Relative::Child { family: Some(rodina) }, &nova("Milan", Sex::Male), false).unwrap();
-    k.uprav_zvazok(rodina, "married", &[EventData { kind: "marriage".into(), date: "1945".into(), ..Default::default() }]).unwrap();
+    k.pridaj_pribuzneho(
+        peter,
+        Relative::Child {
+            family: Some(rodina),
+        },
+        &nova("Milan", Sex::Male),
+        false,
+    )
+    .unwrap();
+    k.uprav_zvazok(
+        rodina,
+        "married",
+        &[EventData {
+            kind: "marriage".into(),
+            date: "1945".into(),
+            ..Default::default()
+        }],
+    )
+    .unwrap();
     assert_eq!(k.zalohy().unwrap().len(), 1, "jedna záloha na otvorenie");
     // Znova zapíšeme tri kroky po vrátení
-    for _ in 0..3 { k.krok(true).unwrap(); }
+    for _ in 0..3 {
+        k.krok(true).unwrap();
+    }
     assert_eq!(k.stromy()[0].osob, 3);
-    for _ in 0..3 { k.krok(false).unwrap(); }
+    for _ in 0..3 {
+        k.krok(false).unwrap();
+    }
     let karta = k.karta(peter).unwrap();
-    assert_eq!((karta.unions[0].children.len(), karta.unions[0].events[0].date.as_str()), (1, "1945"));
+    assert_eq!(
+        (
+            karta.unions[0].children.len(),
+            karta.unions[0].events[0].date.as_str()
+        ),
+        (1, "1945")
+    );
 
     // súbor pre počítač obsahuje zmeny a dá sa vložiť späť
     let (id, nazov, obsah) = k.subor().unwrap();
@@ -151,9 +207,25 @@ fn zapise_vrati_ulozi_a_obnovi() {
     let o = k.obnov(&zaloha).unwrap();
     assert_eq!((o.osoby.len(), k.stromy()[0].neulozene), (3, true));
     assert!(k.zalohy().unwrap().iter().any(|z| z.before_restore));
-    assert_eq!(k.karta(peter).unwrap().parents[0].father.as_ref().unwrap().name, "Ján Skúšobný");
-    let otec = k.karta(peter).unwrap().parents[0].father.as_ref().unwrap().portrait.unwrap();
-    assert_eq!(k.obrazok(id, otec).unwrap().1, b"PORTRET", "záloha vráti aj obrázky");
+    assert_eq!(
+        k.karta(peter).unwrap().parents[0]
+            .father
+            .as_ref()
+            .unwrap()
+            .name,
+        "Ján Skúšobný"
+    );
+    let otec = k.karta(peter).unwrap().parents[0]
+        .father
+        .as_ref()
+        .unwrap()
+        .portrait
+        .unwrap();
+    assert_eq!(
+        k.obrazok(id, otec).unwrap().1,
+        b"PORTRET",
+        "záloha vráti aj obrázky"
+    );
 
     // odstránenie zmaže aj zálohy, nový rodokmeň s tým istým číslom ich nesmie vidieť
     k.odstran(id).unwrap();
@@ -170,7 +242,13 @@ fn zapis_a_zaloha_s_heslom() {
     let mut k = Kniznica::nova(p.clone()).unwrap();
     k.odloz(&rodz(Some("tajné"))).unwrap();
     let o = k.preved(Some("tajné")).unwrap();
-    k.pridaj_pribuzneho(o.osoby[0].id, Relative::Partner, &nova("X", Sex::Unknown), false).unwrap();
+    k.pridaj_pribuzneho(
+        o.osoby[0].id,
+        Relative::Partner,
+        &nova("X", Sex::Unknown),
+        false,
+    )
+    .unwrap();
     let zaloha = k.zalohy().unwrap()[0].path.clone();
     assert!(atavia_core::safety::is_encrypted(zaloha.as_ref()));
     let (_, _, obsah) = k.subor().unwrap();
@@ -205,12 +283,24 @@ fn nahradi_novsim_suborom() {
     let id = |m: &str| o.osoby.iter().find(|x| x.given == m).unwrap().id;
     // „počítač“: Mária zmazaná, Eva pridaná, Jánovi zmenené narodenie
     k.zmaz_osobu(id("Mária")).unwrap();
-    k.pridaj_pribuzneho(id("Peter"), Relative::Partner, &nova("Eva", Sex::Female), false).unwrap();
+    k.pridaj_pribuzneho(
+        id("Peter"),
+        Relative::Partner,
+        &nova("Eva", Sex::Female),
+        false,
+    )
+    .unwrap();
     let z_pocitaca = k.subor().unwrap().2;
     k.krok(true).unwrap();
     k.krok(true).unwrap();
     // zmena, ktorá je len v mobile
-    k.pridaj_pribuzneho(id("Ján"), Relative::Child { family: None }, &nova("Mobilný", Sex::Male), false).unwrap();
+    k.pridaj_pribuzneho(
+        id("Ján"),
+        Relative::Child { family: None },
+        &nova("Mobilný", Sex::Male),
+        false,
+    )
+    .unwrap();
 
     k.odloz(&z_pocitaca).unwrap();
     let novy = k.preved(None).unwrap().strom.id;
@@ -222,10 +312,18 @@ fn nahradi_novsim_suborom() {
     assert!(k.porovnaj(novy, None).is_err(), "sám so sebou nie");
 
     let o = k.nahrad(1, None).unwrap();
-    assert_eq!((o.strom.id, o.osoby.len(), o.strom.neulozene), (1, 3, false));
+    assert_eq!(
+        (o.strom.id, o.osoby.len(), o.strom.neulozene),
+        (1, 3, false)
+    );
     assert_eq!(k.stromy().len(), 1);
     // starší stav je v zálohe aj s obrázkom
-    let z = k.zalohy().unwrap().into_iter().find(|z| z.label == "pred nahradením").unwrap();
+    let z = k
+        .zalohy()
+        .unwrap()
+        .into_iter()
+        .find(|z| z.label == "pred nahradením")
+        .unwrap();
     let o = k.obnov(&z.path).unwrap();
     assert!(o.osoby.iter().any(|x| x.given == "Mobilný") && o.osoby.len() == 4);
     std::fs::remove_dir_all(p).unwrap();
@@ -260,12 +358,40 @@ fn fotky_a_portret() {
     let (jan, peter) = (id("Ján"), id("Peter"));
     let b64 = |b: &[u8]| base64::engine::general_purpose::STANDARD.encode(b);
     let jpg = b"\xFF\xD8\xFF\xE0fotka".to_vec();
-    let nova = |data: &[u8], druh: &str, nazov: &str| NovaFotka { data: b64(data), druh: druh.into(), nazov: nazov.into(), rok: "1915".into() };
+    let nova = |data: &[u8], druh: &str, nazov: &str| NovaFotka {
+        data: b64(data),
+        druh: druh.into(),
+        nazov: nazov.into(),
+        rok: "1915".into(),
+    };
 
-    k.pridaj_fotky(peter, &[nova(&jpg, "photo", "Svadba"), nova(b"\x89PNGmatrika", "document", "")]).unwrap();
+    k.pridaj_fotky(
+        peter,
+        &[
+            nova(&jpg, "photo", "Svadba"),
+            nova(b"\x89PNGmatrika", "document", ""),
+        ],
+    )
+    .unwrap();
     let media = k.karta(peter).unwrap().media;
-    let prehlad: Vec<_> = media.iter().map(|m| (m.kind.as_str(), m.title.as_str(), m.file_type.as_str(), m.year.as_str())).collect();
-    assert_eq!(prehlad, [("photo", "Svadba", "jpg", "1915"), ("document", "Dokument", "png", "1915")]);
+    let prehlad: Vec<_> = media
+        .iter()
+        .map(|m| {
+            (
+                m.kind.as_str(),
+                m.title.as_str(),
+                m.file_type.as_str(),
+                m.year.as_str(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        prehlad,
+        [
+            ("photo", "Svadba", "jpg", "1915"),
+            ("document", "Dokument", "png", "1915")
+        ]
+    );
     assert_eq!(k.obrazok(1, media[0].id).unwrap().1, jpg);
     assert!(!p.join("fotky-tmp").exists());
     // jedno pridanie = jeden krok späť
@@ -273,26 +399,42 @@ fn fotky_a_portret() {
     assert!(k.karta(peter).unwrap().media.is_empty());
     k.krok(false).unwrap();
     // cudzí obsah sa odmietne celý
-    assert!(k.pridaj_fotky(peter, &[nova(&jpg, "photo", ""), nova(b"nic", "photo", "")]).is_err());
+    assert!(
+        k.pridaj_fotky(peter, &[nova(&jpg, "photo", ""), nova(b"nic", "photo", "")])
+            .is_err()
+    );
     assert_eq!(k.karta(peter).unwrap().media.len(), 2);
 
     // tá istá fotka u druhej osoby sa neuloží dvakrát, len pripojí
-    k.pridaj_fotky(jan, &[nova(&jpg, "photo", "Svadba")]).unwrap();
+    k.pridaj_fotky(jan, &[nova(&jpg, "photo", "Svadba")])
+        .unwrap();
     let f = k.karta(jan).unwrap().media[0].id;
     assert_eq!((f, k.fotka(f).unwrap().persons), (media[0].id, 2));
     k.odober_fotku(f, Some(jan)).unwrap();
-    assert_eq!((k.karta(jan).unwrap().media.len(), k.fotka(f).unwrap().persons), (0, 1));
+    assert_eq!(
+        (
+            k.karta(jan).unwrap().media.len(),
+            k.fotka(f).unwrap().persons
+        ),
+        (0, 1)
+    );
 
     // portrét je samostatný výrez: zmazanie fotky ho nezruší
-    k.nastav_portret(peter, Some(b64(b"\xFF\xD8\xFFvyrez"))).unwrap();
+    k.nastav_portret(peter, Some(b64(b"\xFF\xD8\xFFvyrez")))
+        .unwrap();
     k.odober_fotku(f, None).unwrap();
     let karta = k.karta(peter).unwrap();
     assert_eq!(karta.media.len(), 1);
-    assert_eq!(k.obrazok(1, karta.person.portrait.unwrap()).unwrap().1, b"\xFF\xD8\xFFvyrez");
+    assert_eq!(
+        k.obrazok(1, karta.person.portrait.unwrap()).unwrap().1,
+        b"\xFF\xD8\xFFvyrez"
+    );
     k.nastav_portret(peter, None).unwrap();
     assert!(k.karta(peter).unwrap().person.portrait.is_none());
     // všetko späť až po začiatok
-    while k.historia().unwrap().undo.is_some() { k.krok(true).unwrap(); }
+    while k.historia().unwrap().undo.is_some() {
+        k.krok(true).unwrap();
+    }
     assert!(k.karta(peter).unwrap().media.is_empty());
     std::fs::remove_dir_all(p).unwrap();
 }
@@ -305,11 +447,15 @@ fn strom_predkov() {
     let o = k.preved(None).unwrap();
     let id = |m: &str| o.osoby.iter().find(|x| x.given == m).unwrap().id;
     let (jan, peter) = (id("Ján"), id("Peter"));
-    k.pridaj_pribuzneho(jan, Relative::Parent, &nova("Dedo", Sex::Male), false).unwrap();
+    k.pridaj_pribuzneho(jan, Relative::Parent, &nova("Dedo", Sex::Male), false)
+        .unwrap();
     let s = k.predkovia(peter, 1).unwrap();
     let otec = s.otec.as_ref().unwrap();
     assert_eq!(otec.osoba.name, "Ján Skúšobný");
-    assert!(otec.dalsi && otec.otec.is_none(), "vyššie sú ďalší, ale nekreslia sa");
+    assert!(
+        otec.dalsi && otec.otec.is_none(),
+        "vyššie sú ďalší, ale nekreslia sa"
+    );
     assert!(!s.dalsi && !s.matka.as_ref().unwrap().dalsi);
     let s = k.predkovia(peter, 2).unwrap();
     let otec = s.otec.unwrap();
@@ -327,22 +473,147 @@ fn strom_potomkov() {
     let o = k.preved(None).unwrap();
     let id = |m: &str| o.osoby.iter().find(|x| x.given == m).unwrap().id;
     let (jan, peter) = (id("Ján"), id("Peter"));
-    k.pridaj_pribuzneho(peter, Relative::Partner, &nova("Eva", Sex::Female), false).unwrap();
+    k.pridaj_pribuzneho(peter, Relative::Partner, &nova("Eva", Sex::Female), false)
+        .unwrap();
     let rodina = k.karta(peter).unwrap().unions[0].family_id;
-    k.pridaj_pribuzneho(peter, Relative::Child { family: Some(rodina) }, &nova("Milan", Sex::Male), false).unwrap();
+    k.pridaj_pribuzneho(
+        peter,
+        Relative::Child {
+            family: Some(rodina),
+        },
+        &nova("Milan", Sex::Male),
+        false,
+    )
+    .unwrap();
     // dieťa bez známeho druhého rodiča
-    k.pridaj_pribuzneho(jan, Relative::Child { family: None }, &nova("Mimo", Sex::Male), false).unwrap();
+    k.pridaj_pribuzneho(
+        jan,
+        Relative::Child { family: None },
+        &nova("Mimo", Sex::Male),
+        false,
+    )
+    .unwrap();
 
     let s = k.potomkovia(jan, 1).unwrap();
-    let deti = |z: &rodokmen_lib::kniznica::Zvazok| z.deti.iter().map(|d| d.osoba.given.clone()).collect::<Vec<_>>();
+    let deti = |z: &rodokmen_lib::kniznica::Zvazok| {
+        z.deti
+            .iter()
+            .map(|d| d.osoba.given.clone())
+            .collect::<Vec<_>>()
+    };
     let s_mariou = s.zvazky.iter().find(|z| z.partner.is_some()).unwrap();
-    assert_eq!((s_mariou.partner.as_ref().unwrap().given.as_str(), deti(s_mariou)), ("Mária", vec!["Peter".to_string()]));
-    assert_eq!(deti(s.zvazky.iter().find(|z| z.partner.is_none()).unwrap()), ["Mimo"]);
+    assert_eq!(
+        (
+            s_mariou.partner.as_ref().unwrap().given.as_str(),
+            deti(s_mariou)
+        ),
+        ("Mária", vec!["Peter".to_string()])
+    );
+    assert_eq!(
+        deti(s.zvazky.iter().find(|z| z.partner.is_none()).unwrap()),
+        ["Mimo"]
+    );
     let p1 = &s_mariou.deti[0];
-    assert!(p1.dalsi && p1.zvazky.is_empty(), "nižšie sú ďalší, ale nekreslia sa");
+    assert!(
+        p1.dalsi && p1.zvazky.is_empty(),
+        "nižšie sú ďalší, ale nekreslia sa"
+    );
     let s = k.potomkovia(jan, 2).unwrap();
     let p2 = &s.zvazky.iter().find(|z| z.partner.is_some()).unwrap().deti[0];
     assert!(!p2.dalsi);
-    assert_eq!((p2.zvazky[0].partner.as_ref().unwrap().given.as_str(), deti(&p2.zvazky[0])), ("Eva", vec!["Milan".to_string()]));
+    assert_eq!(
+        (
+            p2.zvazky[0].partner.as_ref().unwrap().given.as_str(),
+            deti(&p2.zvazky[0])
+        ),
+        ("Eva", vec!["Milan".to_string()])
+    );
+    std::fs::remove_dir_all(p).unwrap();
+}
+
+#[test]
+fn vazby_skupiny_a_uvodna_osoba() {
+    let p = priecinok("vazby");
+    let mut k = Kniznica::nova(p.clone()).unwrap();
+    k.odloz(&rodz(None)).unwrap();
+    let o = k.preved(None).unwrap();
+    let kto = |m: &str| o.osoby.iter().find(|x| x.given == m).unwrap().id;
+    let (jan, maria, peter) = (kto("Ján"), kto("Mária"), kto("Peter"));
+    assert_eq!((o.uvodna, o.vybrana), (None, Some(peter)));
+
+    k.pridaj_pribuzneho(peter, Relative::Sibling, &nova("Anna", Sex::Female), false)
+        .unwrap();
+    let rodina = k.karta(peter).unwrap().parents[0].family_id;
+    assert_eq!(k.karta(peter).unwrap().parents[0].siblings.len(), 1);
+    k.vztah_dietata(peter, rodina, jan, "adopted").unwrap();
+    assert!(
+        k.karta(peter)
+            .unwrap()
+            .parents
+            .iter()
+            .any(|r| r.father_relation == "adopted")
+    );
+    assert!(k.vztah_dietata(peter, rodina, jan, "iné").is_err());
+    k.krok(true).unwrap();
+
+    // odpojenie matky sa sestry nedotkne a matka v rodokmeni ostane
+    k.odpoj(Vazba::Rodic {
+        dieta: peter,
+        rodina,
+        rodic: maria,
+    })
+    .unwrap();
+    assert!(
+        k.karta(peter)
+            .unwrap()
+            .parents
+            .iter()
+            .all(|r| r.mother.is_none())
+    );
+    assert_eq!(k.karta(maria).unwrap().unions[0].children.len(), 1);
+    k.krok(true).unwrap();
+    k.odpoj(Vazba::Partner {
+        rodina,
+        osoba: maria,
+    })
+    .unwrap();
+    assert!(k.karta(maria).unwrap().unions.is_empty());
+    k.krok(true).unwrap();
+
+    // zamknutú osobu nejde odpojiť ani zmazať
+    k.zamkni_osobu(peter, true).unwrap();
+    assert!(
+        k.odpoj(Vazba::Dieta {
+            rodina,
+            dieta: peter
+        })
+        .is_err()
+    );
+    assert!(k.zmaz_osobu(peter).is_err());
+    k.zamkni_osobu(peter, false).unwrap();
+
+    k.nova_skupina("Prvá").unwrap();
+    assert!(k.nova_skupina("Prvá").is_err());
+    let podklad = k.podklad().unwrap();
+    assert_eq!((podklad.osoby.len(), podklad.skupiny.len()), (4, 1));
+    let podla = |id| podklad.osoby.iter().find(|x| x.id == id).unwrap().rodicov;
+    assert_eq!((podla(peter), podla(jan)), (2, 0));
+
+    assert_eq!(
+        k.premenuj_strom("Nový názov").unwrap().strom.nazov,
+        "Nový názov"
+    );
+    k.pomenuj_udaj(1, "Dom").unwrap();
+    assert_eq!(k.vlastne_udaje().unwrap()[0], "Dom");
+
+    let id = k.uvodna_osoba(Some(jan)).unwrap().id;
+    k.uloz_nastavenia(&serde_json::json!({ "start": "posledny" }))
+        .unwrap();
+    let mut k = Kniznica::nova(p.clone()).unwrap();
+    assert_eq!(k.nastavenia()["start"], "posledny");
+    let o = k.otvor(id, None).unwrap();
+    assert_eq!((o.uvodna, o.vybrana), (Some(jan), Some(jan)));
+    k.uvodna_osoba(None).unwrap();
+    assert_eq!(k.otvor(id, None).unwrap().uvodna, None);
     std::fs::remove_dir_all(p).unwrap();
 }

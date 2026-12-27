@@ -199,16 +199,16 @@ async function ukazStrom(id, smer) {
   const jeKam = predkovia ? koren.otec || koren.matka : koren.zvazky.length;
   $("strom").replaceChildren(
     p("div", { class: "lista" },
-      p("button", { class: "ikona", "aria-label": "Späť", klik: () => history.back() }, "←"),
+      p("button", { class: "ikona", "aria-label": "Späť", klik: () => history.back() }, ikona("spat")),
       prepinac("Smer stromu", { predkovia: "Predkovia", potomkovia: "Potomkovia" }, smer, prepni)),
     plocha,
     p("div", { class: "spodok" },
       p("span", {}, predkovia
         ? jeKam ? "Ťukni na predka a presunieš sa naňho. Osoba dole otvorí svoju kartu." : "Rodičia nie sú zapísaní. Ťuknutím na osobu otvoríš jej kartu."
         : jeKam ? "Ťukni na kohokoľvek a presunieš sa naňho. Osoba hore otvorí svoju kartu." : "Partneri ani deti nie sú zapísaní. Ťuknutím na osobu otvoríš jej kartu."),
-      p("button", { class: "ikona", "aria-label": "Menej generácií", disabled: n <= 1, klik: () => pocet(-1) }, "−"),
+      p("button", { class: "ikona", "aria-label": "Menej generácií", disabled: n <= 1, klik: () => pocet(-1) }, ikona("uber")),
       p("span", {}, tvar(n + 1, "generácia", "generácie", "generácií")),
-      p("button", { class: "ikona", "aria-label": "Viac generácií", disabled: n >= 5, klik: () => pocet(1) }, "+")));
+      p("button", { class: "ikona", "aria-label": "Viac generácií", disabled: n >= 5, klik: () => pocet(1) }, ikona("pridaj"))));
   $("strom").hidden = false;
   plocha2D(plocha, obsah, w, h, {
     // osoba uprostred pri svojom okraji a písmo, ktoré sa dá prečítať; celý strom sa ukáže oddialením

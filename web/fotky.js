@@ -226,12 +226,12 @@ function ukazFotku(k, i) {
   const m = k.media[i];
   const inam = (o) => { if (k.media[i + o]) ukazFotku(k, i + o); };
   const plocha = p("div", { class: "platno" });
-  const sipka = (o, znak, meno) => p("button", { class: "ikona", "aria-label": meno, disabled: !k.media[i + o], klik: () => inam(o) }, znak);
+  const sipka = (o, znak, meno) => p("button", { class: "ikona", "aria-label": meno, disabled: !k.media[i + o], klik: () => inam(o) }, ikona(znak));
   $("prehliadac").replaceChildren(
     p("div", { class: "lista" },
-      p("button", { class: "ikona", "aria-label": "Zavrieť fotku", klik: () => history.back() }, "×"),
-      sipka(-1, "‹", "Predošlá fotka"), p("span", {}, `${i + 1} z ${k.media.length}`), sipka(1, "›", "Ďalšia fotka"),
-      p("button", { class: "ikona", "aria-label": "Ponuka fotky", disabled: k.locked, klik: () => ponukaFotky(k, i) }, "⋮")),
+      p("button", { class: "ikona", "aria-label": "Zavrieť fotku", klik: () => history.back() }, ikona("zavri")),
+      sipka(-1, "vlavo", "Predošlá fotka"), p("span", {}, `${i + 1} z ${k.media.length}`), sipka(1, "vpravo", "Ďalšia fotka"),
+      p("button", { class: "ikona", "aria-label": "Ponuka fotky", disabled: k.locked, klik: () => ponukaFotky(k, i) }, ikona("ponuka"))),
     plocha,
     p("div", { class: "popis" }, p("b", {}, m.title || "Bez popisu"), m.year && p("small", {}, m.year), m.comment && p("div", {}, m.comment)));
   if (!jeObrazok(m)) {
@@ -291,7 +291,7 @@ async function vyrezPortretu(k, m) {
   const ulozit = p("button", { class: "tlacidlo hlavne" }, "Uložiť");
   $("prehliadac").replaceChildren(
     p("div", { class: "lista" },
-      p("button", { class: "ikona", "aria-label": "Zrušiť výrez", klik: () => history.back() }, "×"),
+      p("button", { class: "ikona", "aria-label": "Zrušiť výrez", klik: () => history.back() }, ikona("zavri")),
       p("span", {}, "Posuň a priblíž tvár do rámika"), ulozit),
     plocha);
   try {

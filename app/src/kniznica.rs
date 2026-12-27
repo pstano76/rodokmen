@@ -8,10 +8,11 @@ use std::path::{Path, PathBuf};
 
 use atavia_core::legacy::LegacyError;
 use atavia_core::media::{MediaEdit, MediaItem, NewMedia, PortraitChange};
+use atavia_core::model::ChildRelation;
 use atavia_core::safety::{BackupInfo, Backups};
 use atavia_core::{
-    EventData, HistoryState, ImportError, PersonCard, PersonData, PersonRef, PersonSummary, Relative,
-    RelativeSource, Store, StoreError, UnionKind,
+    EventData, HistoryState, ImportError, PersonCard, PersonData, PersonRef, PersonSummary,
+    Relative, RelativeSource, Store, StoreError, UnionKind,
 };
 use serde::{Deserialize, Serialize};
 
@@ -71,9 +72,20 @@ pub struct Strom {
 pub struct Otvoreny {
     pub strom: Strom,
     pub osoby: Vec<PersonSummary>,
-    /// Osoba, ktorú mal rodokmeň vybranú v pôvodnom programe.
+    /// Úvodná osoba rodokmeňa, inak tá, ktorú mal vybranú pôvodný program.
     pub vybrana: Option<i64>,
+    /// Úvodná osoba, ak je nastavená.
+    pub uvodna: Option<i64>,
     pub upozornenia: Vec<String>,
+}
+
+/// Ktorú rodinnú väzbu zrušiť.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Vazba {
+    Rodic { dieta: i64, rodina: i64, rodic: i64 },
+    Dieta { rodina: i64, dieta: i64 },
+    Partner { rodina: i64, osoba: i64 },
 }
 
 /// Rodokmeň po zmene: všetko, čo má okno prekresliť.
@@ -123,6 +135,33 @@ pub struct Potomok {
 pub struct Zvazok {
     pub partner: Option<PersonRef>,
     pub deti: Vec<Potomok>,
+}
+
+/// Čo o osobe treba vedieť na filtrovanie a v zozname nie je.
+#[derive(Debug, Serialize)]
+pub struct PodkladOsoby {
+    pub id: i64,
+    /// Koľko rodičov má zapísaných v rodine, z ktorej sa kreslia predkovia.
+    pub rodicov: usize,
+    pub fotka: bool,
+    pub neoverene: bool,
+    pub miesto_narodenia: bool,
+    /// Všetky miesta z udalostí osoby, na hľadanie podľa miesta.
+    pub miesta: Vec<String>,
+    pub skupiny: Vec<i64>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Podklad {
+    pub osoby: Vec<PodkladOsoby>,
+    pub skupiny: Vec<Skupina>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Skupina {
+    pub id: i64,
+    pub nazov: String,
+    pub osob: i64,
 }
 
 /// Čím sa novší súbor líši od rodokmeňa, ktorý má nahradiť.
@@ -177,6 +216,21 @@ impl Kniznica {
 
     fn zoznam_cesta(&self) -> PathBuf {
         self.priecinok.join("zoznam.json")
+    }
+
+    /// Nastavenia okna. Knižnica ich len uchováva, význam im dáva okno.
+    pub fn nastavenia(&self) -> serde_json::Value {
+        std::fs::read(self.priecinok.join("nastavenia.json"))
+            .ok()
+            .and_then(|b| serde_json::from_slice(&b).ok())
+            .unwrap_or_else(|| serde_json::json!({}))
+    }
+
+    pub fn uloz_nastavenia(&self, n: &serde_json::Value) -> Result<(), Chyba> {
+        let tmp = self.priecinok.join("nastavenia.tmp");
+        std::fs::write(&tmp, serde_json::to_vec(n).expect("nastavenia"))?;
+        std::fs::rename(&tmp, self.priecinok.join("nastavenia.json"))?;
+        Ok(())
     }
 
     fn nacitaj_zoznam(&self) -> BTreeMap<u32, Strom> {
@@ -313,13 +367,14 @@ impl Kniznica {
         let cislo = |kluc| -> Result<Option<i64>, StoreError> {
             Ok(store.meta(kluc)?.and_then(|v| v.parse().ok()))
         };
-        let vybrana = cislo("home_person")?
-            .or(cislo("active_person")?)
-            .filter(|v| osoby.iter().any(|o| o.id == *v));
+        let je = |v: &i64| osoby.iter().any(|o| o.id == *v);
+        let uvodna = cislo("home_person")?.filter(je);
+        let vybrana = uvodna.or(cislo("active_person")?.filter(je));
         Ok(Otvoreny {
             strom,
             osoby,
             vybrana,
+            uvodna,
             upozornenia: Vec::new(),
         })
     }
@@ -451,6 +506,68 @@ impl Kniznica {
         Ok(self.store()?.place_names()?)
     }
 
+    pub fn skupiny(&self) -> Result<Vec<Skupina>, Chyba> {
+        Ok(self
+            .store()?
+            .groups()?
+            .into_iter()
+            .map(|g| Skupina {
+                id: g.id,
+                nazov: g.name,
+                osob: g.members as i64,
+            })
+            .collect())
+    }
+
+    /// Údaje na filtre. Číta karty všetkých osôb, preto si ich okno pýta, až keď ich treba.
+    pub fn podklad(&self) -> Result<Podklad, Chyba> {
+        let store = self.store()?;
+        let mut osoby = Vec::new();
+        for o in store.person_summaries()? {
+            let Some(k) = store.person_card(o.id)? else {
+                continue;
+            };
+            let rodina = k
+                .parents
+                .iter()
+                .find(|r| r.relation == "birth")
+                .or(k.parents.first());
+            let zvazky = || k.unions.iter().flat_map(|z| &z.events);
+            let mut miesta: Vec<String> = k
+                .events
+                .iter()
+                .chain(zvazky())
+                .map(|u| u.place.clone())
+                .filter(|m| !m.is_empty())
+                .collect();
+            miesta.sort();
+            miesta.dedup();
+            osoby.push(PodkladOsoby {
+                id: o.id,
+                rodicov: rodina.map_or(0, |r| {
+                    usize::from(r.father.is_some()) + usize::from(r.mother.is_some())
+                }),
+                fotka: k.person.portrait.is_some() || k.media.iter().any(|m| m.kind == "photo"),
+                neoverene: k.events.iter().chain(zvazky()).any(|u| u.unverified),
+                miesto_narodenia: k
+                    .events
+                    .iter()
+                    .any(|u| u.kind == "birth" && !u.place.is_empty()),
+                miesta,
+                skupiny: k.group_ids,
+            });
+        }
+        Ok(Podklad {
+            osoby,
+            skupiny: self.skupiny()?,
+        })
+    }
+
+    /// Názvy vlastných údajov 1 až 5, prázdne = nepomenovaný.
+    pub fn vlastne_udaje(&self) -> Result<Vec<String>, Chyba> {
+        Ok(self.store()?.custom_labels()?)
+    }
+
     pub fn historia(&self) -> Result<HistoryState, Chyba> {
         Ok(self.store()?.history_state())
     }
@@ -508,7 +625,83 @@ impl Kniznica {
         })
     }
 
+    pub fn nova_osoba(&mut self, udaje: &PersonData) -> Result<Zmeneny, Chyba> {
+        self.zmen(|s| s.create_person(udaje).map(Some))
+    }
+
+    pub fn zamkni_osobu(&mut self, id: i64, zamknuta: bool) -> Result<Zmeneny, Chyba> {
+        self.zmen(|s| s.set_locked(id, zamknuta).map(|()| Some(id)))
+    }
+
+    /// Vlastný, adoptívny, nevlastný rodič alebo pestún.
+    pub fn vztah_dietata(
+        &mut self,
+        dieta: i64,
+        rodina: i64,
+        rodic: i64,
+        vztah: &str,
+    ) -> Result<Zmeneny, Chyba> {
+        let vztah = match vztah {
+            "birth" => ChildRelation::Birth,
+            "adopted" => ChildRelation::Adopted,
+            "step" => ChildRelation::Step,
+            "foster" => ChildRelation::Foster,
+            v => return Err(Chyba::Ina(format!("Neznámy vzťah: {v}"))),
+        };
+        self.zmen(|s| {
+            s.set_child_relation(dieta, rodina, rodic, vztah)
+                .map(|()| None)
+        })
+    }
+
+    /// Zruší väzbu; všetky osoby v rodokmeni ostanú.
+    pub fn odpoj(&mut self, vazba: Vazba) -> Result<Zmeneny, Chyba> {
+        self.zmen(|s| {
+            match vazba {
+                Vazba::Rodic {
+                    dieta,
+                    rodina,
+                    rodic,
+                } => s.remove_parent_of(dieta, rodina, rodic),
+                Vazba::Dieta { rodina, dieta } => s.remove_child(rodina, dieta),
+                Vazba::Partner { rodina, osoba } => s.remove_partner(rodina, osoba),
+            }
+            .map(|()| None)
+        })
+    }
+
+    pub fn nova_skupina(&mut self, nazov: &str) -> Result<Zmeneny, Chyba> {
+        self.zmen(|s| s.create_group(nazov).map(|_| None))
+    }
+
+    pub fn premenuj_strom(&mut self, nazov: &str) -> Result<Zmeneny, Chyba> {
+        self.zmen(|s| s.set_tree_name(nazov.trim()).map(|()| None))
+    }
+
+    pub fn pomenuj_udaj(&mut self, cislo: usize, nazov: &str) -> Result<Zmeneny, Chyba> {
+        self.zmen(|s| s.set_custom_label(cislo, nazov).map(|()| None))
+    }
+
+    /// Osoba, na ktorej sa rodokmeň otvára. Rovnaký údaj používa Atavia na počítači.
+    /// `None` = žiadna. Nie je to úprava rodokmeňa, preto ju krok späť nevracia.
+    pub fn uvodna_osoba(&mut self, osoba: Option<i64>) -> Result<Strom, Chyba> {
+        let id = self
+            .otvoreny
+            .as_ref()
+            .ok_or_else(|| Chyba::Ina("Nie je otvorený žiadny rodokmeň.".into()))?
+            .id;
+        self.store()?.set_meta(
+            "home_person",
+            &osoba.map(|o| o.to_string()).unwrap_or_default(),
+        )?;
+        Ok(self.prepis_strom(id, Some(true))?.0)
+    }
+
     pub fn zmaz_osobu(&mut self, id: i64) -> Result<Zmeneny, Chyba> {
+        // jadro zámok pri mazaní nekontroluje
+        if self.store()?.is_locked(id)? {
+            return Err(Chyba::Ina("Osoba je zamknutá proti zmenám.".into()));
+        }
         self.zmen(|s| s.delete_person(id).map(|()| None))
     }
 
@@ -572,11 +765,7 @@ impl Kniznica {
     }
 
     /// Nový portrét ako výrez (JPG v base64), alebo `None` = bez portrétu.
-    pub fn nastav_portret(
-        &mut self,
-        osoba: i64,
-        vyrez: Option<String>,
-    ) -> Result<Zmeneny, Chyba> {
+    pub fn nastav_portret(&mut self, osoba: i64, vyrez: Option<String>) -> Result<Zmeneny, Chyba> {
         let zmena = match vyrez {
             Some(data) => PortraitChange::Image {
                 data,
@@ -618,7 +807,13 @@ impl Kniznica {
             .tree_info()?
             .name
             .chars()
-            .map(|c| if c.is_control() || "\\/:*?\"<>|".contains(c) { '_' } else { c })
+            .map(|c| {
+                if c.is_control() || "\\/:*?\"<>|".contains(c) {
+                    '_'
+                } else {
+                    c
+                }
+            })
             .collect();
         let nazov = nazov.trim().trim_matches('.').trim();
         let nazov = if nazov.is_empty() { "Rodokmeň" } else { nazov };
@@ -654,9 +849,11 @@ impl Kniznica {
         let (id, heslo) = (praca.id, praca.store.password().map(str::to_string));
         // súbor sa smie nahradiť až po zatvorení
         drop(praca);
-        let vysledok =
-            self.zalohy_stromu(id)
-                .restore(Path::new(&zaloha.path), &self.cesta(id), heslo.as_deref());
+        let vysledok = self.zalohy_stromu(id).restore(
+            Path::new(&zaloha.path),
+            &self.cesta(id),
+            heslo.as_deref(),
+        );
         let o = self.otvor(id, heslo.as_deref())?;
         vysledok?;
         self.prepis_strom(id, Some(true))?;
@@ -667,7 +864,9 @@ impl Kniznica {
     fn stary(&self, id: u32, heslo: Option<&str>) -> Result<(Store, Option<String>), Chyba> {
         let novy = self.store()?;
         if self.otvoreny.as_ref().is_some_and(|p| p.id == id) || !self.cesta(id).exists() {
-            return Err(Chyba::Ina("Rodokmeň, ktorý sa má nahradiť, sa nenašiel.".into()));
+            return Err(Chyba::Ina(
+                "Rodokmeň, ktorý sa má nahradiť, sa nenašiel.".into(),
+            ));
         }
         let heslo = heslo.or(novy.password()).map(str::to_string);
         let stary = Store::open_with_password(self.cesta(id), heslo.as_deref())?;
@@ -695,12 +894,12 @@ impl Kniznica {
                         rozdiel.zmenene += 1;
                     }
                 }
-                _ => rozdiel.chybaju.push(
-                    match format!("{} {}", s.given, s.surname).trim() {
+                _ => rozdiel
+                    .chybaju
+                    .push(match format!("{} {}", s.given, s.surname).trim() {
                         "" => "Bez mena".to_string(),
                         m => m.to_string(),
-                    },
-                ),
+                    }),
             }
         }
         rozdiel.pribudli = nove.len() - najdene;
@@ -715,7 +914,11 @@ impl Kniznica {
         drop(store);
         let zalohy = self.zalohy_stromu(stary);
         zalohy
-            .set_aside(&self.cesta(stary), heslo_stareho.as_deref(), PRED_NAHRADENIM)
+            .set_aside(
+                &self.cesta(stary),
+                heslo_stareho.as_deref(),
+                PRED_NAHRADENIM,
+            )
             .map_err(|e| Chyba::Ina(format!("Nič sa nenahradilo, lebo zlyhala záloha: {e}")))?;
         for z in zalohy
             .list()

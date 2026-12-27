@@ -8,7 +8,10 @@ use std::sync::Mutex;
 use atavia_core::media::{MediaEdit, MediaItem};
 use atavia_core::safety::BackupInfo;
 use atavia_core::{EventData, HistoryState, PersonData, Relative, RelativeSource};
-use kniznica::{Chyba, Kniznica, NovaFotka, Otvoreny, Potomok, Predok, Rozdiel, Strom, Zmeneny};
+use kniznica::{
+    Chyba, Kniznica, NovaFotka, Otvoreny, Podklad, Potomok, Predok, Rozdiel, Skupina, Strom, Vazba,
+    Zmeneny,
+};
 use tauri::http::{Response, StatusCode};
 use tauri::{Manager, State};
 use tauri_plugin_dialog::DialogExt;
@@ -149,6 +152,77 @@ fn nastav_portret(stav: Stav, osoba: i64, vyrez: Option<String>) -> Result<Zmene
 }
 
 #[tauri::command(async)]
+fn skupiny(stav: Stav) -> Result<Vec<Skupina>, Chyba> {
+    zamkni(&stav).skupiny()
+}
+
+#[tauri::command(async)]
+fn podklad(stav: Stav) -> Result<Podklad, Chyba> {
+    zamkni(&stav).podklad()
+}
+
+#[tauri::command(async)]
+fn vlastne_udaje(stav: Stav) -> Result<Vec<String>, Chyba> {
+    zamkni(&stav).vlastne_udaje()
+}
+
+#[tauri::command(async)]
+fn nova_osoba(stav: Stav, udaje: PersonData) -> Result<Zmeneny, Chyba> {
+    zamkni(&stav).nova_osoba(&udaje)
+}
+
+#[tauri::command(async)]
+fn zamkni_osobu(stav: Stav, id: i64, zamknuta: bool) -> Result<Zmeneny, Chyba> {
+    zamkni(&stav).zamkni_osobu(id, zamknuta)
+}
+
+#[tauri::command(async)]
+fn vztah_dietata(
+    stav: Stav,
+    dieta: i64,
+    rodina: i64,
+    rodic: i64,
+    vztah: String,
+) -> Result<Zmeneny, Chyba> {
+    zamkni(&stav).vztah_dietata(dieta, rodina, rodic, &vztah)
+}
+
+#[tauri::command(async)]
+fn odpoj(stav: Stav, vazba: Vazba) -> Result<Zmeneny, Chyba> {
+    zamkni(&stav).odpoj(vazba)
+}
+
+#[tauri::command(async)]
+fn nova_skupina(stav: Stav, nazov: String) -> Result<Zmeneny, Chyba> {
+    zamkni(&stav).nova_skupina(&nazov)
+}
+
+#[tauri::command(async)]
+fn premenuj_strom(stav: Stav, nazov: String) -> Result<Zmeneny, Chyba> {
+    zamkni(&stav).premenuj_strom(&nazov)
+}
+
+#[tauri::command(async)]
+fn pomenuj_udaj(stav: Stav, cislo: usize, nazov: String) -> Result<Zmeneny, Chyba> {
+    zamkni(&stav).pomenuj_udaj(cislo, &nazov)
+}
+
+#[tauri::command(async)]
+fn uvodna_osoba(stav: Stav, osoba: Option<i64>) -> Result<Strom, Chyba> {
+    zamkni(&stav).uvodna_osoba(osoba)
+}
+
+#[tauri::command(async)]
+fn uloz_nastavenia(stav: Stav, nastavenia: serde_json::Value) -> Result<(), Chyba> {
+    zamkni(&stav).uloz_nastavenia(&nastavenia)
+}
+
+#[tauri::command]
+fn nastavenia(stav: Stav) -> serde_json::Value {
+    zamkni(&stav).nastavenia()
+}
+
+#[tauri::command(async)]
 fn uprav_zvazok(
     stav: Stav,
     rodina: i64,
@@ -179,7 +253,11 @@ fn uloz_subor(app: tauri::AppHandle, stav: Stav) -> Result<Option<Strom>, Chyba>
     let skuska: Option<String> = None;
     let ciel = match skuska {
         Some(cesta) => Some(std::path::PathBuf::from(cesta).into()),
-        None => app.dialog().file().set_file_name(nazov).blocking_save_file(),
+        None => app
+            .dialog()
+            .file()
+            .set_file_name(nazov)
+            .blocking_save_file(),
     };
     let Some(ciel) = ciel else {
         return Ok(None);
@@ -275,6 +353,19 @@ pub fn run() {
             uprav_osobu,
             pridaj_pribuzneho,
             uprav_zvazok,
+            nastavenia,
+            skupiny,
+            podklad,
+            vlastne_udaje,
+            nova_osoba,
+            zamkni_osobu,
+            vztah_dietata,
+            odpoj,
+            nova_skupina,
+            premenuj_strom,
+            pomenuj_udaj,
+            uvodna_osoba,
+            uloz_nastavenia,
             pridaj_fotky,
             fotka,
             uprav_fotku,

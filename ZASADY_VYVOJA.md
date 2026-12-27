@@ -1,8 +1,8 @@
 # ZASADY_VYVOJA.md
 
 Projekt: rodinný rodokmeň pre Android na základe programu Atavia 2
-Verzia dokumentu: 0.11 (27.12.2026)
-Stav: 0.6.0 s potomkami overená. 0.7.0 s novým vzhľadom čaká na skúšku. Synchronizácia je naplánovaná, nie je napísaná
+Verzia dokumentu: 0.12 (27.12.2026)
+Stav: 0.7.0 so vzhľadom potvrdená. 0.8.0 s úplnými úpravami, filtrami a nastaveniami čaká na skúšku. Synchronizácia ostáva v pláne
 
 ## 1. Rozhodnutia
 
@@ -23,6 +23,11 @@ Stav: 0.6.0 s potomkami overená. 0.7.0 s novým vzhľadom čaká na skúšku. S
 | R13 | 27.12.2026 | Strom na dotyk: najprv predkovia (verzia 0.5.0), potomkovia neskôr | Schválil vlastník projektu |
 | R14 | 27.12.2026 | Zmeny z viacerých zariadení sa majú spájať cez spoločný súbor na Disku Google, ako v HomeEnergies a BločekQR | Želanie vlastníka projektu, v oboch appkách to funguje |
 | R15 | 27.12.2026 | Vlastný vzhľad odlišný od ostatných appiek vlastníka | Želanie vlastníka projektu |
+| R16 | 27.12.2026 | Úpravy v mobile majú byť plnohodnotné ako na počítači | Na počítač sa vlastník dostane zriedka, zmeny by inak nevznikali |
+| R17 | 27.12.2026 | Synchronizácia len medzi telefónom a tabletom. Program pre Windows ostáva zatiaľ na jeho autorovi | Určil vlastník projektu |
+| R18 | 27.12.2026 | Synchronizácia zatiaľ ostáva v pláne. Spoločný súbor sa smie rozdeliť na menšie časti | Určil vlastník projektu |
+| R19 | 27.12.2026 | Doplniť nastavenia, o programe, úvodnú osobu, ikony, filtre, oddeliť rodičov od súrodencov (verzia 0.8.0) | Želanie vlastníka projektu |
+| R20 | 27.12.2026 | Potom výročia, časová os, mapa, štatistiky, export | Želanie vlastníka projektu |
 
 ## 2. Návrhy, ktoré ešte čakajú na schválenie
 
@@ -35,7 +40,7 @@ Stav: 0.6.0 s potomkami overená. 0.7.0 s novým vzhľadom čaká na skúšku. S
 1. Pôvodný súbor .rod, .rodx alebo .rodz sa nikdy nemení. Prevod vždy vytvorí nový súbor.
 2. Pracovný formát je .atavia, rovnaký ako v počítači. Vlastný formát nezavádzame.
 3. Pred každým väčším zásahom a pri otvorení sa robí záloha.
-4. Kým nie je hotová synchronizácia (E5), jeden rodokmeň sa v rovnakom čase upravuje len na jednom zariadení.
+4. Kým nie je hotová synchronizácia (časť 9), jeden rodokmeň sa v rovnakom čase upravuje len na jednom zariadení.
 5. Skutočné rodokmene, fotky a heslá nepatria do repozitára so zdrojovým kódom. Skúšame na vzorkách.
 
 6. Aplikácia pracuje s vlastnou kópiou súboru. Rodokmeň s heslom ostáva s heslom aj v kópii.
@@ -53,6 +58,12 @@ Stav: 0.6.0 s potomkami overená. 0.7.0 s novým vzhľadom čaká na skúšku. S
 17. Strom predkov kreslí vlastnú rodinu osoby, a ak nie je zapísaná, prvú inú (adoptívnu, nevlastnú, pestúnsku). Taký rodič je označený. Predok, ktorý je v rode viackrát, je v strome viackrát.
 18. Strom potomkov kreslí osobu s partnermi v spoločnom ráme a čiara k deťom vedie spod druhého rodiča. Posledná generácia je bez partnerov. Najviac 1 500 osôb, pri väčšom počte sa ukáže menej generácií.
 19. Po každej zmene rozloženia stromu spustiť `skusky/rozlozenie.mjs` na oboch vzorkách: nič sa nesmie prekrývať ani krížiť.
+20. Formulár uložený bez zmeny nesmie nič stratiť. Po každej zmene formulára to `skusky/obrazovky.mjs` overí na všetkých osobách vzorky.
+21. Odpojenie príbuzného ruší len väzbu, osoby v rodokmeni ostanú. Dá sa vrátiť krokom späť.
+22. Zamknutú osobu nejde upraviť, odpojiť ani odstrániť. Odstránenie stráži aplikácia, jadro to nerobí.
+23. Úvodná osoba je uložená v rodokmeni na rovnakom mieste, z akého ju číta Atavia. Vzhľad, písmo a spôsob otvárania sú nastavenia zariadenia a do rodokmeňa nepatria.
+24. Filter platí, kým ho človek nezruší alebo neotvorí iný rodokmeň. Vždy je vidieť, čo je zapnuté.
+25. Meno svedka alebo krstného rodiča, ktoré človek prepíše, stráca odkaz na osobu v rodokmeni.
 
 ### Vzhľad (od 0.7.0)
 
@@ -61,6 +72,7 @@ Stav: 0.6.0 s potomkami overená. 0.7.0 s novým vzhľadom čaká na skúšku. S
 - Písma sú pribalené: Brygada 1918 na mená a nadpisy, Alegreya Sans na údaje. Obe pod licenciou OFL.
 - Muž je čierny štvorec, žena červený kosoštvorec. Rozlíšenie nikdy nesmie stáť len na farbe.
 - Červená značí niť a výber, hlavné tlačidlá sú čierne. Rohy najviac 4 body.
+- Ikony v aplikácii sú vlastné, v `web/ikony.js`: jeden rovný ťah, hranaté konce, mriežka 24 × 24. Tlačidlo len s ikonou musí mať názov pre čítačku obrazovky.
 - Vzor, stehy a ikonu vyrába `nastroje/vzor.py`. Vzor je vlastný.
 
 ### Podpis
@@ -88,7 +100,12 @@ Stav: 0.6.0 s potomkami overená. 0.7.0 s novým vzhľadom čaká na skúšku. S
 | E2 | Zápis: úprava osoby, pridanie rodiča, partnera, dieťaťa, Späť, súbor pre počítač | Zmena z mobilu je viditeľná v počítači a naopak. Splnené 27.12.2026 |
 | E3 | Fotky a fotenie dokumentov | Splnené 27.12.2026 |
 | E4 | Strom na dotyk | Prechod medzi príbuznými ťuknutím. Splnené 27.12.2026 |
-| E5 | Synchronizácia cez Disk Google (časť 9) | Zmeny z telefónu a tabletu sú po dvoch synchronizáciách v oboch |
+| E5 | Úplné úpravy, väzby, filtre, nastavenia (0.8.0) | Všetko okrem prameňov sa dá zapísať v mobile. Čaká na skúšku |
+| E6 | Výročia, časová os, štatistiky | Počty súhlasia s Ataviou na počítači |
+| E7 | Export | GEDCOM z aplikácie otvorí iný program s rovnakým počtom osôb |
+| E8 | Mapa miest | Rozhodnutie o podklade: bez internetu alebo s ním |
+| E9 | Pramene a zlúčenie zdvojených osôb | Posledné rozdiely v úpravách oproti počítaču |
+| Plán | Synchronizácia cez Disk Google (časť 9) | Zmeny z telefónu a tabletu sú po dvoch synchronizáciách v oboch |
 
 ## 6. Kontrolné čísla
 
@@ -148,8 +165,12 @@ Overené 27.12.2026 (vlastník projektu): verzia 0.6.0, potomkovia vo vlastnom r
 
 Aplikácia 0.7.0, overené 27.12.2026: všetky skúšky v svetlom aj tmavom režime, telefón aj tablet.
 
+Overené 27.12.2026 (vlastník projektu): vzhľad verzie 0.7.0.
+
+Aplikácia 0.8.0, overené 27.12.2026: 12 skúšok na vymyslenej rodine. Všetkých 305 osôb vzorky Karel IV uložených formulárom bez zmeny, rozdielov 0. Filtre na vzorke Karel IV: ženy 131, bez oboch rodičov 104, bez fotky 263, miesto Praha 44, zhodne s počtami z kariet. Celé ovládanie v Chrome v svetlom aj tmavom režime.
+
 Neoverené:
-- nový vzhľad na skutočnom zariadení,
+- verzia 0.8.0 na skutočnom zariadení, najmä väčšie písmo a vzhľad opačný než má zariadenie,
 - prevod stromov uložených v pôvodnom programe,
 - tablety a telefóny s 32-bitovým systémom, prvé APK je len pre 64-bitové,
 - rýchlosť pri rodokmeni s tisíckami osôb.
@@ -161,7 +182,7 @@ Dve kópie vzorky Karel IV: v A pridané dieťa, v B pridané iné dieťa a odst
 - Obe pridané deti ostali, hoci obe mali číslo 306. Fotky sa nezdvojili, chybné odkazy 0.
 - Odstránená osoba sa vrátila. Jadro bez pôvodného stavu nevie, že ju niekto zmazal zámerne.
 
-## 9. Plán synchronizácie (návrh)
+## 9. Plán synchronizácie (návrh, len telefón a tablet)
 
 Podľa HomeEnergies (M7b) a BločekQR (časti 28 a 29):
 1. Spoločný súbor `.atavia` na Disku Google vyberie človek systémovým oknom. Aplikácia si nechá trvalý prístup, sieť sama nepoužíva. Do manifestu patrí `DOCUMENTS_PROVIDER`, inak prístup po aktualizácii zanikne (chyba HomeEnergies 0.9.1).
@@ -171,10 +192,17 @@ Podľa HomeEnergies (M7b) a BločekQR (časti 28 a 29):
 5. Osoba na jednej strane zmazaná a na druhej upravená ostane a aplikácia upozorní.
 6. Krok 1 ručne tlačidlom, krok 2 sám pri otvorení a zatvorení, až keď krok 1 prejde na telefóne a tablete.
 
-Rozdiely oproti HomeEnergies: súbor má desiatky MB namiesto stoviek kB, preto sa posiela len pri zmene. Atavia na počítači o synchronizácii nevie: súbor, ktorý má otvorený, zároveň nesmie prepisovať mobil. Riešenie pre počítač treba overiť osobitne.
+Rozdelenie na časti (R18): fotky tvoria väčšinu súboru a menia sa zriedka. Vzorka Karel IV má 5,4 MB, z toho obrázky 4,6 MB. Údaje bez obrázkov majú 0,7 MB, zbalené 0,2 MB (merané 27.12.2026).
+- Časť s údajmi sa prenáša pri každej zmene, obrázky len vtedy, keď pribudnú.
+- Každá časť má kontrolný súčet. Časti sa prevezmú iba spolu, polovičný prenos sa zahodí.
+- Neoverené: či Disk Google dovolí aplikácii vybrať celý priečinok. Ak nie, bude pevný počet súborov, ktoré človek vyberie raz.
+- Rodokmeň s heslom musí ostať šifrovaný aj v častiach.
+
+Program pre Windows sa synchronizácie nezúčastní (R17). Z počítača a doň ide súbor ako doteraz: Uložiť súbor a Nahradiť novším súborom.
 
 ## 10. História dokumentu
 
+- 0.12 (27.12.2026): rozhodnutia R16 až R20, pravidlá 20 až 25, nové poradie etáp, synchronizácia len pre telefón a tablet a rozdelenie na časti, verzia 0.8.0.
 - 0.11 (27.12.2026): rozhodnutia R14 a R15, vzhľad 0.7.0, pokus so spájaním, plán synchronizácie. Opravené tvrdenie, že zmeny z dvoch zariadení sa spojiť nedajú.
 - 0.10 (27.12.2026): pravidlá 18 a 19, verzia 0.6.0.
 - 0.9 (27.12.2026): rozhodnutie R13, pravidlo 17, verzia 0.5.0.

@@ -76,19 +76,154 @@ async function otvorFormular(nadpis, obsah, uloz, naKartu) {
   $("rodokmen").classList.add("s-kartou", "s-formularom");
   $("karta").replaceChildren(
     p("div", { class: "lista" },
-      p("button", { class: "ikona", type: "button", "aria-label": "Zrušiť úpravu", klik: () => history.back() }, "×"),
+      p("button", { class: "ikona", type: "button", "aria-label": "Zrušiť úpravu", klik: () => history.back() }, ikona("zavri")),
       p("h1", {}, nadpis), tlacidlo),
     form);
   $("karta").scrollTop = 0;
 }
 
+// Údaje, ktoré Atavia ponúka pri jednotlivých udalostiach.
+const PODROBNOSTI = {
+  birth: ["midwife"], baptism: ["godparent", "officiant"], confirmation: ["godparent", "officiant"],
+  death: ["cause", "last_rites"], burial: ["officiant"], marriage: ["officiant", "witness"],
+};
+const VIACNASOBNE = ["godparent", "witness"];
+const velke = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+
+const odoberanie = (nazov, klik) => p("button", {
+  type: "button", class: "odkaz odobrat",
+  klik: () => { klik(); if (formular) formular.zmeneny = true; },
+}, ikona("kos"), nazov);
+
+/** Svedkovia, krstní rodičia, príčina úmrtia, overenie. Zbalené, kým v nich nič nie je. */
+function podrobnosti(x, { popis, hlavna } = {}) {
+  const nazov = (kind) => velke(POPISY.details[`${kind}.${x.kind}`] ?? POPISY.details[kind] ?? kind);
+  const polia = p("div", {});
+  const pridaj = (d) => {
+    // prepísané meno už nemusí patriť osobe, na ktorú údaj odkazoval
+    const e = pole(nazov(d.kind), d.value, (v) => { d.value = v; d.person = null; });
+    e.dataset.druh = d.kind;
+    const rovnake = polia.querySelectorAll(`[data-druh="${d.kind}"]`);
+    if (rovnake.length) rovnake[rovnake.length - 1].after(e);
+    else polia.append(e);
+    return e;
+  };
+  x.details.forEach(pridaj);
+  const druhy = PODROBNOSTI[x.kind] ?? [];
+  const novy = (kind) => { const d = { kind, value: "", person: null }; x.details.push(d); return pridaj(d); };
+  for (const kind of druhy) if (!x.details.some((d) => d.kind === kind)) novy(kind);
+
+  const overit = p("input", { type: "checkbox", checked: x.unverified });
+  const coOverit = pole("Čo treba overiť", x.verify_note, (v) => { x.verify_note = v; });
+  coOverit.hidden = !x.unverified;
+  overit.addEventListener("change", () => { x.unverified = overit.checked; coOverit.hidden = !overit.checked; });
+  const jeHlavna = hlavna && p("input", { type: "checkbox", checked: x.primary, class: `hlavna-${x.kind}` });
+  if (hlavna) jeHlavna.addEventListener("change", () => {
+    if (jeHlavna.checked) {
+      for (const y of hlavna) if (y.kind === x.kind) y.primary = false;
+      for (const y of jeHlavna.form?.querySelectorAll(`.hlavna-${x.kind}`) ?? []) if (y !== jeHlavna) y.checked = false;
+    }
+    x.primary = jeHlavna.checked;
+  });
+  const plne = x.unverified || (popis && x.description) || x.details.some((d) => d.value);
+  return p("details", { class: "podrobnosti", open: !!plne },
+    p("summary", {}, "Podrobnosti a overenie"), polia,
+    druhy.filter((k) => VIACNASOBNE.includes(k)).map((k) => p("button", {
+      type: "button", class: "odkaz", klik: () => novy(k).querySelector("input").focus(),
+    }, `Ďalší ${POPISY.details[k]}`)),
+    popis && pole("Popis udalosti", x.description, (v) => { x.description = v; }),
+    hlavna && p("label", { class: "zaskrtnutie" }, jeHlavna, p("span", {}, "Hlavný údaj, ak je ich viac")),
+    p("label", { class: "zaskrtnutie" }, overit, p("span", {}, "Treba overiť")), coOverit);
+}
+
+/** Ďalšie mená: po sobáši, prezývka a všetko, čo sa nezmestí do hlavných polí. */
+function dalsieMena(u, hlavne) {
+  const NAZVY = { Married: "Meno po sobáši", Nickname: "Prezývka", Birth: "Ďalšie rodné meno", Primary: "Ďalšie meno" };
+  const mena = p("div", {});
+  const riadok = (m) => {
+    const e = p("div", { class: "udalost" }, p("h3", {}, NAZVY[m.kind] ?? "Ďalšie meno"),
+      p("div", { class: "dvojica" },
+        pole(m.kind === "Nickname" ? "Prezývka" : "Krstné meno", m.given, (v) => { m.given = v; }),
+        pole(m.kind === "Nickname" ? "Priezvisko k prezývke" : "Priezvisko po zmene", m.surname, (v) => { m.surname = v; })),
+      odoberanie(`Odstrániť: ${NAZVY[m.kind] ?? "ďalšie meno"}`, () => { u.names.splice(u.names.indexOf(m), 1); e.remove(); }));
+    return e;
+  };
+  for (const m of u.names) if (!hlavne.includes(m)) mena.append(riadok(m));
+  const pridat = p("select", { "aria-label": "Pridať meno" }, p("option", { value: "" }, "Pridať ďalšie meno…"),
+    ["Married", "Nickname"].map((k) => p("option", { value: k }, NAZVY[k])));
+  pridat.addEventListener("change", () => {
+    const m = prazdneMeno(pridat.value);
+    pridat.value = "";
+    u.names.push(m);
+    const r = riadok(m);
+    mena.append(r);
+    r.querySelector(m.kind === "Married" ? ".pole + .pole input" : "input").focus();
+  });
+  return [mena, pridat];
+}
+
+const OSOBNE_UDAJE = ["citizenship", "nationality", "religion", "custom1", "custom2", "custom3", "custom4", "custom5", "email", "phone", "web"];
+function dalsieUdaje(u, vlastne) {
+  const nazov = (kind) => { const n = /^custom(\d)$/.exec(kind)?.[1]; return n ? vlastne[n - 1] || `Vlastný údaj ${n}` : POPISY.attributes[kind] ?? kind; };
+  const klavesnica = { email: "email", phone: "tel", web: "url" };
+  const polia = p("div", {});
+  const riadok = (a) => pole(nazov(a.kind), a.value, (v) => { a.value = v; }, { inputmode: klavesnica[a.kind] });
+  polia.append(...u.attributes.map(riadok));
+  const pridat = p("select", { "aria-label": "Pridať údaj" }, p("option", { value: "" }, "Pridať údaj…"),
+    OSOBNE_UDAJE.map((k) => p("option", { value: k }, nazov(k))));
+  pridat.addEventListener("change", () => {
+    const a = { kind: pridat.value, value: "" };
+    pridat.value = "";
+    u.attributes.push(a);
+    const r = riadok(a);
+    polia.append(r);
+    r.querySelector("input").focus();
+  });
+  return [polia, pridat];
+}
+
+/** Zaškrtávanie skupín. `u.groups` sa pošle, len keď sa na skupiny siahlo. */
+function vyberSkupin(u, skupiny, clenom) {
+  const vybrane = new Set(clenom);
+  const zoznam = p("div", {});
+  const riadok = (s) => {
+    const z = p("input", { type: "checkbox", checked: vybrane.has(s.id) });
+    z.addEventListener("change", () => { vybrane[z.checked ? "add" : "delete"](s.id); u.groups = [...vybrane]; });
+    return p("label", { class: "zaskrtnutie" }, z, p("span", {}, s.nazov));
+  };
+  zoznam.append(...skupiny.map(riadok));
+  return [zoznam, p("button", { type: "button", class: "odkaz", klik: async () => {
+    const nazov = await okno({ nadpis: "Nová skupina", pole: "Názov skupiny", hodnota: "", ano: "Vytvoriť", nie: "Zrušiť" });
+    if (!nazov?.trim()) return;
+    try {
+      const mam = new Set((await invoke("skupiny")).map((s) => s.id));
+      prevezmi(await invoke("nova_skupina", { nazov }));
+      const nova = (await invoke("skupiny")).find((s) => !mam.has(s.id));
+      vybrane.add(nova.id);
+      u.groups = [...vybrane];
+      if (formular) formular.zmeneny = true;
+      zoznam.append(riadok(nova));
+    } catch (e) {
+      await ohlas(e);
+    }
+  } }, "Vytvoriť novú skupinu")];
+}
+
+/** Čo treba do formulára osoby načítať vopred. */
+async function doFormulara(k) {
+  const [vlastne, skupiny] = await Promise.all([invoke("vlastne_udaje"), invoke("skupiny")]);
+  return { vlastne, skupiny, clenom: k?.group_ids ?? [] };
+}
+
 /** Polia osoby. Píše priamo do `u` (údaje na zápis), ostatné v ňom nechá tak. */
-function poliaOsoby(u, zakladPriezviska) {
+function poliaOsoby(u, zakladPriezviska, { vlastne, skupiny, clenom }) {
   const meno = najdi(u.names, "Primary", prazdneMeno);
   const rodne = najdi(u.names, "Birth", prazdneMeno);
   const narodenie = najdi(u.events, "birth", prazdnaUdalost);
   const umrtie = najdi(u.events, "death", prazdnaUdalost);
-  const poznamka = najdi(u.notes, "note", (kind) => ({ kind, text: "" }));
+  const prazdnaPoznamka = (kind) => ({ kind, text: "" });
+  const poznamka = najdi(u.notes, "note", prazdnaPoznamka);
+  const matriky = najdi(u.notes, "registry", prazdnaPoznamka);
   const priezvisko = pole("Priezvisko", meno.surname, (v) => { meno.surname = v; });
   let predvyplnene = zakladPriezviska === undefined ? null : meno.surname;
 
@@ -96,10 +231,15 @@ function poliaOsoby(u, zakladPriezviska) {
   zije.addEventListener("change", () => { u.living = zije.checked; });
 
   const ostatne = p("div", {});
-  const riadok = (x) => p("div", { class: "udalost" }, p("h3", {}, POPISY.events[x.kind] ?? x.kind),
-    JEDINE_UDALOSTI.includes(x.kind) ? null
-      : pole(x.kind === "residence" ? "Podrobnosti" : POPISY.events[x.kind] ?? "Popis", x.description, (v) => { x.description = v; }),
-    poleDatum(JEDINE_UDALOSTI.includes(x.kind) ? "Dátum" : "Obdobie", x), poleMiesto(x));
+  const riadok = (x) => {
+    const viackrat = !JEDINE_UDALOSTI.includes(x.kind);
+    const e = p("div", { class: "udalost" }, p("h3", {}, POPISY.events[x.kind] ?? x.kind),
+      viackrat && pole(x.kind === "residence" ? "Podrobnosti" : POPISY.events[x.kind] ?? "Popis", x.description, (v) => { x.description = v; }),
+      poleDatum(viackrat ? "Obdobie" : "Dátum", x), poleMiesto(x),
+      podrobnosti(x, { popis: !viackrat, hlavna: viackrat && u.events }),
+      odoberanie(`Odstrániť: ${POPISY.events[x.kind] ?? x.kind}`, () => { u.events.splice(u.events.indexOf(x), 1); e.remove(); ponuka(); }));
+    return e;
+  };
   for (const x of u.events) if (x !== narodenie && x !== umrtie) ostatne.append(riadok(x));
 
   const pridat = p("select", { "aria-label": "Pridať udalosť" });
@@ -132,21 +272,27 @@ function poliaOsoby(u, zakladPriezviska) {
       p("div", { class: "dvojica" },
         pole("Titul pred", meno.prefix_title, (v) => { meno.prefix_title = v; }),
         pole("Titul za", meno.suffix_title, (v) => { meno.suffix_title = v; })),
+      dalsieMena(u, [meno, rodne]),
       p("label", { class: "zaskrtnutie" }, zije, p("span", {}, "Žije (po vyplnení úmrtia sa zruší samo)"))),
-    skupinaPoli("Narodenie", poleDatum("Dátum", narodenie), poleMiesto(narodenie)),
-    skupinaPoli("Úmrtie", poleDatum("Dátum", umrtie), poleMiesto(umrtie)),
+    skupinaPoli("Narodenie", poleDatum("Dátum", narodenie), poleMiesto(narodenie), podrobnosti(narodenie, { popis: true })),
+    skupinaPoli("Úmrtie", poleDatum("Dátum", umrtie), poleMiesto(umrtie), podrobnosti(umrtie, { popis: true })),
     skupinaPoli("Ďalšie udalosti", ostatne, pridat),
-    skupinaPoli("Poznámka", pole("Text", poznamka.text, (v) => { poznamka.text = v; }, { viac: true })),
+    skupinaPoli("Ďalšie údaje a kontakty", dalsieUdaje(u, vlastne)),
+    skupinaPoli("Poznámky", pole("Poznámka", poznamka.text, (v) => { poznamka.text = v; }, { viac: true }),
+      pole("Matriky", matriky.text, (v) => { matriky.text = v; }, { viac: true })),
+    skupinaPoli("Skupiny", vyberSkupin(u, skupiny, clenom)),
   ];
 }
 
 const maMeno = (u) => u.names.some((m) => (m.given + m.surname).trim());
 
-function upravOsobu(k) {
+async function upravOsobu(k) {
   const u = kartaNaZapis(k);
+  let navyse;
+  try { navyse = await doFormulara(k); } catch (e) { return void ohlas(e); }
   return otvorFormular(`Upraviť: ${k.person.name || "bez mena"}`, [
-    poliaOsoby(u),
-    p("p", { class: "tlmeny" }, "Údaje, ktoré tu nevidíš (svedkovia, pramene, kontakty, skupiny), ostanú bez zmeny."),
+    poliaOsoby(u, undefined, navyse),
+    p("p", { class: "tlmeny" }, "Pramene sa tu zatiaľ upraviť nedajú, ostanú bez zmeny."),
   ], () => invoke("uprav_osobu", { id: k.person.id, udaje: u }), k.person.id);
 }
 
@@ -162,6 +308,19 @@ async function pridajPribuzneho(k, druh) {
   } else if (druh === "partner") {
     sex = { Male: "Female", Female: "Male" }[k.person.sex] ?? "Unknown";
     nadpis = "Pridať partnera";
+  } else if (druh === "surodenec" || druh === "nevlastny") {
+    vztah = "sibling";
+    sex = "Unknown";
+    zaklad = rodnePriezvisko(k);
+    nadpis = "Pridať súrodenca";
+    if (druh === "nevlastny") {
+      const rodicia = vlastniRodicia(k);
+      const v = await vyberMoznost("Ktorého rodiča majú spoločného?", rodicia.map((r) => r.name || "Bez mena"));
+      if (v === null) return;
+      vztah = { half_sibling: { parent: rodicia[v].id } };
+      nadpis = "Pridať nevlastného súrodenca";
+      if (rodicia[v].sex !== "Male") zaklad = "";
+    }
   } else {
     let zvazok = k.unions[0] ?? null;
     if (k.unions.length > 1) {
@@ -177,7 +336,9 @@ async function pridajPribuzneho(k, druh) {
   }
 
   const u = novaOsoba(sex, priezviskoPre(zaklad, sex));
-  const nova = p("div", {}, poliaOsoby(u, zaklad));
+  let navyse;
+  try { navyse = await doFormulara(null); } catch (e) { return void ohlas(e); }
+  const nova = p("div", {}, poliaOsoby(u, zaklad, navyse));
   let existujuca = null;
   const vysledky = p("div", {});
   const vyhladaj = (text) => {
@@ -221,18 +382,34 @@ async function pridajPribuzneho(k, druh) {
   }, k.person.id);
 }
 
+/** Osoba bez príbuzných, napríklad prvá v novej vetve. */
+async function pridajSamostatnu() {
+  const u = novaOsoba("Unknown", "");
+  let navyse;
+  try { navyse = await doFormulara(null); } catch (e) { return void ohlas(e); }
+  return otvorFormular("Pridať osobu", poliaOsoby(u, undefined, navyse), async () => {
+    if (!maMeno(u)) {
+      await okno({ nadpis: "Chýba meno", text: "Vyplň aspoň meno alebo priezvisko." });
+      return null;
+    }
+    return invoke("nova_osoba", { udaje: u });
+  }, otvorena);
+}
+
 function upravZvazok(k, z) {
   const udalosti = z.events.map(udalostNaZapis);
   const sobas = najdi(udalosti, "marriage", prazdnaUdalost);
   const rozvod = najdi(udalosti, "divorce", prazdnaUdalost);
   let druh = z.kind;
-  const oRozvode = skupinaPoli("Rozvod", poleDatum("Dátum", rozvod), poleMiesto(rozvod));
+  const oRozvode = skupinaPoli("Rozvod", poleDatum("Dátum", rozvod), poleMiesto(rozvod), podrobnosti(rozvod, { popis: true }));
   oRozvode.hidden = druh !== "divorced";
   return otvorFormular(`${k.person.name}${z.partner ? ` a ${z.partner.name}` : ""}`, [
     prepinac("Vzťah", { married: "Manželstvo", partners: "Partneri", divorced: "Rozvedení" }, druh, (v) => {
       druh = v;
       oRozvode.hidden = v !== "divorced";
     }),
-    skupinaPoli("Sobáš", poleDatum("Dátum", sobas), poleMiesto(sobas)), oRozvode,
+    skupinaPoli("Sobáš", poleDatum("Dátum", sobas), poleMiesto(sobas), podrobnosti(sobas, { popis: true })), oRozvode,
+    udalosti.filter((x) => x !== sobas && x !== rozvod).map((x) =>
+      skupinaPoli(POPISY.events[x.kind] ?? x.kind, poleDatum("Dátum", x), poleMiesto(x), podrobnosti(x, { popis: true }))),
   ], () => invoke("uprav_zvazok", { rodina: z.family_id, druh, udalosti }), k.person.id);
 }

@@ -3,7 +3,7 @@
 //
 // Jadro pri zápise nahradí VŠETKY mená, udalosti, údaje a poznámky osoby tým, čo dostane.
 // Preto sa vždy posiela celá osoba a formulár v nej prepíše len to, čo ukazuje.
-// Skupiny, pramene a hľadania sa neposielajú: vtedy ich jadro nechá bez zmeny.
+// Pramene a hľadania sa neposielajú: vtedy ich jadro nechá bez zmeny. Skupiny len z formulára.
 
 const prazdneMeno = (kind) => ({ given: "", surname: "", prefix_title: "", suffix_title: "", kind });
 const prazdnaUdalost = (kind) => ({ id: null, kind, date: "", place: "", description: "", details: [], primary: false, unverified: false, verify_note: "" });
@@ -78,6 +78,9 @@ function chybajuciRodic(k) {
   }
   return { sex: vlastni.father ? "Female" : "Male", vztah: "parent" };
 }
+
+/** Rodičia, cez ktorých ide pridať nevlastného súrodenca (spoločný je len jeden). */
+const vlastniRodicia = (k) => k.parents.filter((r) => r.relation === "birth").flatMap((r) => [r.father, r.mother]).filter(Boolean);
 
 if (typeof module !== "undefined") {
   module.exports = { kartaNaZapis, novaOsoba, najdi, prazdneMeno, prazdnaUdalost, udalostNaZapis, zenskePriezvisko, muzskePriezvisko, priezviskoRodicov, priezviskoDietata, chybajuciRodic };

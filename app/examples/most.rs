@@ -28,9 +28,13 @@ fn main() {
             "stromy" => json!({ "ok": k.stromy() }),
             "vyber_subor" => {
                 // po prvom uložení sa otvára práve uložený súbor, ako keby prišiel z počítača
-                let zdroj = if std::path::Path::new(&a[3]).exists() { &a[3] } else { &a[2] };
+                let zdroj = if std::path::Path::new(&a[3]).exists() {
+                    &a[3]
+                } else {
+                    &a[2]
+                };
                 von(k.odloz(&std::fs::read(zdroj).unwrap()).map(|()| true))
-            },
+            }
             "preved" => von(k.preved(heslo)),
             "zahod_odlozeny" => json!({ "ok": k.zahod_odlozeny() }),
             "otvor" => von(k.otvor(cislo("id") as u32, heslo)),
@@ -39,19 +43,46 @@ fn main() {
             "potomkovia" => von(k.potomkovia(cislo("id"), cislo("generacii") as u8)),
             "odstran" => von(k.odstran(cislo("id") as u32)),
             "miesta" => von(k.miesta()),
-            "skontroluj_datum" => json!({ "ok": atavia_core::check_date(u["text"].as_str().unwrap()) }),
+            "skontroluj_datum" => {
+                json!({ "ok": atavia_core::check_date(u["text"].as_str().unwrap()) })
+            }
             "uprav_osobu" => von(k.uprav_osobu(cislo("id"), &z(&u["udaje"]))),
             "pridaj_pribuzneho" => von(k.pridaj_pribuzneho(
-                cislo("osoba"), z(&u["vztah"]), &z(&u["zdroj"]), z(&u["lenJemu"]),
+                cislo("osoba"),
+                z(&u["vztah"]),
+                &z(&u["zdroj"]),
+                z(&u["lenJemu"]),
             )),
             "uprav_zvazok" => von(k.uprav_zvazok(
-                cislo("rodina"), u["druh"].as_str().unwrap(), &z::<Vec<_>>(&u["udalosti"]),
+                cislo("rodina"),
+                u["druh"].as_str().unwrap(),
+                &z::<Vec<_>>(&u["udalosti"]),
             )),
             "pridaj_fotky" => von(k.pridaj_fotky(cislo("osoba"), &z::<Vec<_>>(&u["fotky"]))),
             "fotka" => von(k.fotka(cislo("id"))),
             "uprav_fotku" => von(k.uprav_fotku(cislo("id"), &z(&u["udaje"]))),
             "odober_fotku" => von(k.odober_fotku(cislo("id"), u["osoba"].as_i64())),
             "nastav_portret" => von(k.nastav_portret(cislo("osoba"), z(&u["vyrez"]))),
+            "skupiny" => von(k.skupiny()),
+            "podklad" => von(k.podklad()),
+            "vlastne_udaje" => von(k.vlastne_udaje()),
+            "nova_osoba" => von(k.nova_osoba(&z(&u["udaje"]))),
+            "zamkni_osobu" => von(k.zamkni_osobu(cislo("id"), z(&u["zamknuta"]))),
+            "vztah_dietata" => von(k.vztah_dietata(
+                cislo("dieta"),
+                cislo("rodina"),
+                cislo("rodic"),
+                u["vztah"].as_str().unwrap(),
+            )),
+            "odpoj" => von(k.odpoj(z(&u["vazba"]))),
+            "nova_skupina" => von(k.nova_skupina(u["nazov"].as_str().unwrap())),
+            "premenuj_strom" => von(k.premenuj_strom(u["nazov"].as_str().unwrap())),
+            "pomenuj_udaj" => {
+                von(k.pomenuj_udaj(cislo("cislo") as usize, u["nazov"].as_str().unwrap()))
+            }
+            "uvodna_osoba" => von(k.uvodna_osoba(u["osoba"].as_i64())),
+            "nastavenia" => json!({ "ok": k.nastavenia() }),
+            "uloz_nastavenia" => von(k.uloz_nastavenia(&u["nastavenia"])),
             "zmaz_osobu" => von(k.zmaz_osobu(cislo("id"))),
             "porovnaj" => von(k.porovnaj(cislo("stary") as u32, heslo)),
             "nahrad" => von(k.nahrad(cislo("stary") as u32, heslo)),
@@ -63,7 +94,9 @@ fn main() {
             })),
             "zalohy" => von(k.zalohy()),
             "obnov" => von(k.obnov(u["zaloha"].as_str().unwrap())),
-            "obrazok" => json!({ "ok": k.obrazok(cislo("strom") as u32, cislo("id")).map(|m| m.1) }),
+            "obrazok" => {
+                json!({ "ok": k.obrazok(cislo("strom") as u32, cislo("id")).map(|m| m.1) })
+            }
             p => panic!("neznámy príkaz {p}"),
         };
         println!("{}", json!({ "n": v["n"], "r": r }));
