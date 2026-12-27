@@ -407,11 +407,11 @@ function obsahKarty(k) {
     return a.label ?? POPISY.attributes[a.kind] ?? (n ? `Vlastný údaj ${n[1]}` : a.kind);
   };
   const skupina = (nadpis, ludia) => (ludia.length ? [p("h3", {}, nadpis), ...ludia.map((x) => pribuzny(x))] : []);
-  const fotky = k.media.length;
   const rodic = chybajuciRodic(k);
   return [
     p("div", { class: "hlavicka" },
-      o.portrait && p("img", { src: obrazok(o.portrait), alt: `Portrét: ${o.name}` }),
+      o.portrait && p("button", { class: "portret-tlacidlo", "aria-label": "Portrét", klik: () => ponukaPortretu(k) },
+        p("img", { src: obrazok(o.portrait), alt: `Portrét: ${o.name}` })),
       p("div", {}, p("h1", {}, (hlavne && celeMeno(hlavne)) || o.name || "Bez mena"),
         roky(o) && p("p", { class: "tlmeny" }, roky(o)),
         k.groups.length > 0 && p("p", { class: "tlmeny" }, k.groups.join(", ")))),
@@ -435,7 +435,7 @@ function obsahKarty(k) {
     oddiel("Život", zoznamUdajov([...ineMena, ...k.events.map(udalost)])),
     oddiel("Ďalšie údaje", zoznamUdajov(k.attributes.map((a) => udaj(vlastny(a), a.value)))),
     oddiel("Poznámky", k.notes.map((n) => p("p", { class: "udaj" }, n.kind === "registry" ? `Matriky: ${n.text}` : n.text))),
-    fotky > 0 && p("p", { class: "tlmeny" }, `${tvar(fotky, "fotka alebo dokument", "fotky alebo dokumenty", "fotiek alebo dokumentov")}. Zobrazenie pribudne v ďalšej verzii.`),
+    oddielFotiek(k),
     !k.locked && osoby.length > 1 && p("button", { class: "odkaz nebezpecne", klik: () => zmazOsobu(k) }, "Odstrániť osobu"),
   ].filter(Boolean);
 }
@@ -556,6 +556,10 @@ $("domov").addEventListener("click", async () => {
 // tlačidlo a gesto Späť na Androide idú cez históriu stránky
 addEventListener("popstate", (e) => {
   const s = e.state;
+  if (fotkaOtvorena && s?.stav !== "fotka") {
+    if ($("okno").open) $("okno").close();
+    return void zavriFotku();
+  }
   if ($("okno").open) {
     $("okno").close();
     if (formular) return void vojdi({ stav: "formular", id: otvorena });
@@ -570,7 +574,7 @@ addEventListener("popstate", (e) => {
       return;
     }
   }
-  if (s?.stav === "formular") history.back(); // už zavretý formulár
+  if (s?.stav === "formular" || s?.stav === "fotka") history.back(); // už zavretý formulár alebo fotka
   else if (s?.stav === "osoba") {
     if (osoby.some((o) => o.id === s.id)) ukazOsobu(s.id);
     else history.back(); // medzitým odstránená

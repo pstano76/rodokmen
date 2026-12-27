@@ -45,6 +45,11 @@ fn main() {
             "uprav_zvazok" => von(k.uprav_zvazok(
                 cislo("rodina"), u["druh"].as_str().unwrap(), &z::<Vec<_>>(&u["udalosti"]),
             )),
+            "pridaj_fotky" => von(k.pridaj_fotky(cislo("osoba"), &z::<Vec<_>>(&u["fotky"]))),
+            "fotka" => von(k.fotka(cislo("id"))),
+            "uprav_fotku" => von(k.uprav_fotku(cislo("id"), &z(&u["udaje"]))),
+            "odober_fotku" => von(k.odober_fotku(cislo("id"), u["osoba"].as_i64())),
+            "nastav_portret" => von(k.nastav_portret(cislo("osoba"), z(&u["vyrez"]))),
             "zmaz_osobu" => von(k.zmaz_osobu(cislo("id"))),
             "porovnaj" => von(k.porovnaj(cislo("stary") as u32, heslo)),
             "nahrad" => von(k.nahrad(cislo("stary") as u32, heslo)),

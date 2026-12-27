@@ -5,9 +5,10 @@ pub mod kniznica;
 
 use std::sync::Mutex;
 
+use atavia_core::media::{MediaEdit, MediaItem};
 use atavia_core::safety::BackupInfo;
 use atavia_core::{EventData, HistoryState, PersonData, Relative, RelativeSource};
-use kniznica::{Chyba, Kniznica, Otvoreny, Rozdiel, Strom, Zmeneny};
+use kniznica::{Chyba, Kniznica, NovaFotka, Otvoreny, Rozdiel, Strom, Zmeneny};
 use tauri::http::{Response, StatusCode};
 use tauri::{Manager, State};
 use tauri_plugin_dialog::DialogExt;
@@ -113,6 +114,31 @@ fn nahrad(stav: Stav, stary: u32, heslo: Option<String>) -> Result<Otvoreny, Chy
 }
 
 #[tauri::command(async)]
+fn pridaj_fotky(stav: Stav, osoba: i64, fotky: Vec<NovaFotka>) -> Result<Zmeneny, Chyba> {
+    zamkni(&stav).pridaj_fotky(osoba, &fotky)
+}
+
+#[tauri::command(async)]
+fn fotka(stav: Stav, id: i64) -> Result<MediaItem, Chyba> {
+    zamkni(&stav).fotka(id)
+}
+
+#[tauri::command(async)]
+fn uprav_fotku(stav: Stav, id: i64, udaje: MediaEdit) -> Result<Zmeneny, Chyba> {
+    zamkni(&stav).uprav_fotku(id, &udaje)
+}
+
+#[tauri::command(async)]
+fn odober_fotku(stav: Stav, id: i64, osoba: Option<i64>) -> Result<Zmeneny, Chyba> {
+    zamkni(&stav).odober_fotku(id, osoba)
+}
+
+#[tauri::command(async)]
+fn nastav_portret(stav: Stav, osoba: i64, vyrez: Option<String>) -> Result<Zmeneny, Chyba> {
+    zamkni(&stav).nastav_portret(osoba, vyrez)
+}
+
+#[tauri::command(async)]
 fn uprav_zvazok(
     stav: Stav,
     rodina: i64,
@@ -180,6 +206,8 @@ fn obrazok(app: &tauri::AppHandle, cesta: &str) -> Response<Vec<u8>> {
         Some((typ, data)) => Response::builder()
             .header("Content-Type", mime(&typ))
             .header("Cache-Control", "no-store")
+            // bez toho by sa z fotky nedal urobiť výrez na portrét
+            .header("Access-Control-Allow-Origin", "*")
             .body(data),
         None => Response::builder()
             .status(StatusCode::NOT_FOUND)
@@ -207,6 +235,16 @@ pub fn run() {
         .setup(|app| {
             let priecinok = app.path().app_data_dir()?.join("rodokmene");
             app.manage(Mutex::new(Kniznica::nova(priecinok)?));
+            // Snímky z fotoaparátu si Android odkladá do priečinka aplikácie a sám ich nemaže.
+            // Uložené fotky sú už v rodokmeni. Inde než na Androide je to priečinok používateľa!
+            #[cfg(target_os = "android")]
+            if let Ok(dir) = app.path().picture_dir() {
+                for f in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+                    if f.file_name().to_string_lossy().starts_with("JPEG_") {
+                        let _ = std::fs::remove_file(f.path());
+                    }
+                }
+            }
             Ok(())
         })
         .register_uri_scheme_protocol("media", |ctx, ziadost| {
@@ -225,6 +263,11 @@ pub fn run() {
             uprav_osobu,
             pridaj_pribuzneho,
             uprav_zvazok,
+            pridaj_fotky,
+            fotka,
+            uprav_fotku,
+            odober_fotku,
+            nastav_portret,
             zmaz_osobu,
             porovnaj,
             nahrad,

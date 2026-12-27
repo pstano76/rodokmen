@@ -247,3 +247,52 @@ fn nahradenie_s_heslom() {
     assert_eq!(k.stromy().len(), 1);
     std::fs::remove_dir_all(p).unwrap();
 }
+
+#[test]
+fn fotky_a_portret() {
+    use base64::Engine;
+    use rodokmen_lib::kniznica::NovaFotka;
+    let p = priecinok("fotky");
+    let mut k = Kniznica::nova(p.clone()).unwrap();
+    k.odloz(&rodz(None)).unwrap();
+    let o = k.preved(None).unwrap();
+    let id = |m: &str| o.osoby.iter().find(|x| x.given == m).unwrap().id;
+    let (jan, peter) = (id("Ján"), id("Peter"));
+    let b64 = |b: &[u8]| base64::engine::general_purpose::STANDARD.encode(b);
+    let jpg = b"\xFF\xD8\xFF\xE0fotka".to_vec();
+    let nova = |data: &[u8], druh: &str, nazov: &str| NovaFotka { data: b64(data), druh: druh.into(), nazov: nazov.into(), rok: "1915".into() };
+
+    k.pridaj_fotky(peter, &[nova(&jpg, "photo", "Svadba"), nova(b"\x89PNGmatrika", "document", "")]).unwrap();
+    let media = k.karta(peter).unwrap().media;
+    let prehlad: Vec<_> = media.iter().map(|m| (m.kind.as_str(), m.title.as_str(), m.file_type.as_str(), m.year.as_str())).collect();
+    assert_eq!(prehlad, [("photo", "Svadba", "jpg", "1915"), ("document", "Dokument", "png", "1915")]);
+    assert_eq!(k.obrazok(1, media[0].id).unwrap().1, jpg);
+    assert!(!p.join("fotky-tmp").exists());
+    // jedno pridanie = jeden krok späť
+    k.krok(true).unwrap();
+    assert!(k.karta(peter).unwrap().media.is_empty());
+    k.krok(false).unwrap();
+    // cudzí obsah sa odmietne celý
+    assert!(k.pridaj_fotky(peter, &[nova(&jpg, "photo", ""), nova(b"nic", "photo", "")]).is_err());
+    assert_eq!(k.karta(peter).unwrap().media.len(), 2);
+
+    // tá istá fotka u druhej osoby sa neuloží dvakrát, len pripojí
+    k.pridaj_fotky(jan, &[nova(&jpg, "photo", "Svadba")]).unwrap();
+    let f = k.karta(jan).unwrap().media[0].id;
+    assert_eq!((f, k.fotka(f).unwrap().persons), (media[0].id, 2));
+    k.odober_fotku(f, Some(jan)).unwrap();
+    assert_eq!((k.karta(jan).unwrap().media.len(), k.fotka(f).unwrap().persons), (0, 1));
+
+    // portrét je samostatný výrez: zmazanie fotky ho nezruší
+    k.nastav_portret(peter, Some(b64(b"\xFF\xD8\xFFvyrez"))).unwrap();
+    k.odober_fotku(f, None).unwrap();
+    let karta = k.karta(peter).unwrap();
+    assert_eq!(karta.media.len(), 1);
+    assert_eq!(k.obrazok(1, karta.person.portrait.unwrap()).unwrap().1, b"\xFF\xD8\xFFvyrez");
+    k.nastav_portret(peter, None).unwrap();
+    assert!(k.karta(peter).unwrap().person.portrait.is_none());
+    // všetko späť až po začiatok
+    while k.historia().unwrap().undo.is_some() { k.krok(true).unwrap(); }
+    assert!(k.karta(peter).unwrap().media.is_empty());
+    std::fs::remove_dir_all(p).unwrap();
+}

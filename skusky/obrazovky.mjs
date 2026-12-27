@@ -233,6 +233,128 @@ async function tablet() {
   await koniec();
 }
 
+async function fotky() {
+  const { s, volaj, chyby, koniec } = await spusti({ width: 412, height: 892 });
+  const foto = (m) => s.screenshot({ path: join(snimky, `fotky-${m}.png`) });
+  await tuk(s, "Otvoriť súbor");
+  await s.fill("#hladaj", "karel 1316");
+  await s.locator("#osoby .osoba").first().click();
+  await s.locator(".fotky").scrollIntoViewIfNeeded();
+  assert.equal(await s.locator(".mriezka button").count(), 10);
+  await s.waitForTimeout(500);
+  await foto("mriezka");
+  await s.locator(".mriezka button").first().click();
+  await text(s, "1 z 10");
+  const img = s.locator(".platno img");
+  await img.waitFor();
+  await foto("prehliadac");
+  const sirka = async () => (await img.boundingBox()).width;
+  // potiahnutie listuje, dvojťuknutie priblíži a priblížená fotka sa posúva, nelistuje
+  const potiahni = async (x1, x2) => { await s.mouse.move(x1, 400); await s.mouse.down(); await s.mouse.move((x1 + x2) / 2, 402); await s.mouse.move(x2, 404); await s.mouse.up(); };
+  await potiahni(330, 80);
+  await text(s, "2 z 10");
+  await img.waitFor();
+  const pred = await sirka();
+  await s.waitForTimeout(400);
+  await s.mouse.dblclick(200, 400);
+  assert.ok(await sirka() > pred * 1.5, "dvojťuknutie priblíži");
+  await foto("priblizena");
+  await potiahni(330, 80);
+  await text(s, "2 z 10");
+  await s.waitForTimeout(400);
+  await s.mouse.dblclick(200, 400);
+  assert.ok(Math.abs(await sirka() - pred) < 1, "druhé dvojťuknutie vráti");
+  // dva prsty
+  const cdp = await s.context().newCDPSession(s);
+  const dotyk = (type, ...b) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: b.map(([x, y], id) => ({ x, y, id })) });
+  await dotyk("touchStart", [180, 400], [230, 400]);
+  await dotyk("touchMove", [130, 400], [280, 400]);
+  await dotyk("touchMove", [80, 400], [330, 400]);
+  await dotyk("touchEnd");
+  assert.ok(await sirka() > pred * 3, "dva prsty priblížia");
+
+  // portrét z prvej fotky
+  await tuk(s, "Predošlá fotka");
+  await img.waitFor();
+  const portretPred = (await volaj("karta", { id: 161 })).ok.person.portrait;
+  await tuk(s, "Ponuka fotky");
+  await foto("ponuka");
+  await s.getByRole("button", { name: /^Použiť ako portrét/ }).click();
+  await s.locator(".ramik").waitFor();
+  await s.mouse.move(206, 450);
+  await s.mouse.wheel(0, -200);
+  await foto("vyrez");
+  await tuk(s, "Uložiť");
+  await s.locator("#prehliadac").waitFor({ state: "hidden" });
+  await s.waitForFunction((stary) => !document.querySelector(".hlavicka img").src.endsWith(`/${stary}`), portretPred);
+  await s.waitForTimeout(400);
+  await foto("novy-portret");
+  const portret = (await volaj("karta", { id: 161 })).ok.person.portrait;
+  const rozmer = await s.evaluate(async (src) => { const i = new Image(); i.src = src; await i.decode(); return [i.naturalWidth, i.naturalHeight]; }, `http://app.test/media/1/${portret}`);
+  assert.ok(Math.abs(rozmer[1] / rozmer[0] - 4 / 3) < 0.01, `výrez 3 : 4, je ${rozmer}`);
+  await s.locator("#ozvena button").click();
+  await text(s, /^Vrátené/);
+
+  // pridanie: veľká fotka na výšku sa zmenší, malé PNG ostane bez zmeny
+  const vyrob = (w, h, typ) => s.evaluate(([w, h, typ]) => {
+    const c = document.createElement("canvas"); c.width = w; c.height = h;
+    const g = c.getContext("2d"); g.fillStyle = "#357"; g.fillRect(0, 0, w, h); g.fillStyle = "#fc6"; g.fillRect(0, 0, w / 2, h / 2);
+    return c.toDataURL(typ, 0.9).split(",")[1];
+  }, [w, h, typ]);
+  const velka = Buffer.from(await vyrob(3000, 4000, "image/jpeg"), "base64");
+  const mala = Buffer.from(await vyrob(300, 200, "image/png"), "base64");
+  const vstup = s.locator('.fotky input[type="file"][multiple]');
+  assert.equal(await s.locator('.fotky input[capture="environment"]').count(), 1);
+  await vstup.setInputFiles([
+    { name: "a.jpg", mimeType: "image/jpeg", buffer: velka }, { name: "b.png", mimeType: "image/png", buffer: mala }]);
+  await text(s, "Pridať fotky: 2");
+  await s.getByLabel("Popis").first().fill("Rodný list");
+  await s.getByLabel("Rok").first().fill("1920");
+  await s.getByLabel("Dokument").first().check();
+  await foto("pridanie");
+  await s.goBack(); // aj samotný výber je rozpísaná práca
+  await text(s, "Zahodiť rozpísané zmeny?");
+  await tuk(s, "Pokračovať v písaní");
+  await tuk(s, "Uložiť");
+  await s.waitForFunction(() => document.querySelectorAll(".mriezka button").length === 12);
+  const nove = (await volaj("karta", { id: 161 })).ok.media.slice(-2);
+  assert.deepEqual(nove.map((m) => [m.kind, m.title, m.year, m.file_type]), [["document", "Rodný list", "1920", "jpg"], ["photo", "Fotka", "", "png"]]);
+  assert.deepEqual(Buffer.from((await volaj("obrazok", { strom: 1, id: nove[1].id })).ok), mala);
+  const m = await s.evaluate(async (src) => { const i = new Image(); i.src = src; await i.decode(); return [i.naturalWidth, i.naturalHeight]; }, `http://app.test/media/1/${nove[0].id}`);
+  assert.deepEqual(m, [1875, 2500]);
+
+  // popis a odstránenie
+  await s.locator(".mriezka button").nth(11).click();
+  await tuk(s, "Ponuka fotky");
+  await s.getByRole("button", { name: "Upraviť popis" }).click();
+  await s.getByLabel("Názov").fill("Dom");
+  await tuk(s, "Uložiť");
+  await s.locator('.mriezka button[aria-label="Dom"]').click();
+  await tuk(s, "Ponuka fotky");
+  await s.getByRole("button", { name: /^Odstrániť z rodokmeňa/ }).click();
+  await s.waitForFunction(() => document.querySelectorAll(".mriezka button").length === 11);
+  assert.equal(await s.locator("#prehliadac").isVisible(), false);
+  // nečitateľný súbor sa odmietne
+  await vstup.setInputFiles([{ name: "c.jpg", mimeType: "image/jpeg", buffer: Buffer.from("nie je obrázok") }]);
+  await text(s, /Obrázok sa nedá prečítať/);
+  await tuk(s, "Rozumiem");
+  // portrét preč a gesto Späť zatvorí len fotku
+  await tuk(s, "Portrét");
+  await s.getByRole("button", { name: /^Odobrať portrét/ }).click();
+  await s.waitForFunction(() => !document.querySelector(".hlavicka img"));
+  await s.locator(".mriezka button").first().click();
+  await text(s, "1 z 11");
+  await s.goBack();
+  await s.locator("#prehliadac").waitFor({ state: "hidden" });
+  assert.equal(await nadpis(s).textContent(), "Karel IV. Lucemburský");
+  await s.goBack();
+  await text(s, "1 z 305 osôb");
+  assert.deepEqual(chyby, []);
+  await koniec();
+}
+
+await fotky();
+console.log("fotky v poriadku");
 await telefon();
 console.log("telefón v poriadku");
 await tablet();

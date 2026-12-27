@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use atavia_core::legacy::LegacyError;
+use atavia_core::media::{MediaEdit, MediaItem, NewMedia, PortraitChange};
 use atavia_core::safety::{BackupInfo, Backups};
 use atavia_core::{
     EventData, HistoryState, ImportError, PersonCard, PersonData, PersonSummary, Relative,
@@ -83,6 +84,16 @@ pub struct Zmeneny {
     pub strom: Strom,
     pub osoby: Vec<PersonSummary>,
     pub historia: HistoryState,
+}
+
+/// Fotka z formulára. Okno ju už zmenšilo a poslalo ako base64.
+#[derive(Debug, Deserialize)]
+pub struct NovaFotka {
+    pub data: String,
+    /// `photo` alebo `document`.
+    pub druh: String,
+    pub nazov: String,
+    pub rok: String,
 }
 
 /// Čím sa novší súbor líši od rodokmeňa, ktorý má nahradiť.
@@ -395,6 +406,81 @@ impl Kniznica {
 
     pub fn zmaz_osobu(&mut self, id: i64) -> Result<Zmeneny, Chyba> {
         self.zmen(|s| s.delete_person(id).map(|()| None))
+    }
+
+    /// Pridá osobe fotky naraz, ako jeden krok. Fotku, ktorá v rodokmeni už je, jadro iba pripojí.
+    pub fn pridaj_fotky(&mut self, osoba: i64, fotky: &[NovaFotka]) -> Result<Zmeneny, Chyba> {
+        use base64::Engine;
+        // jadro berie súbory z disku
+        let dir = self.priecinok.join("fotky-tmp");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir)?;
+        let vysledok = (|| {
+            let mut nove = Vec::new();
+            for (i, f) in fotky.iter().enumerate() {
+                let obsah = base64::engine::general_purpose::STANDARD
+                    .decode(&f.data)
+                    .map_err(|_| Chyba::Ina("Fotka sa nepreniesla celá.".into()))?;
+                let pripona = match obsah.as_slice() {
+                    [0xFF, 0xD8, 0xFF, ..] => "jpg",
+                    [0x89, b'P', b'N', b'G', ..] => "png",
+                    _ => return Err(Chyba::Ina("Tento obrázok sa nedá uložiť.".into())),
+                };
+                let cesta = dir.join(format!("{i}.{pripona}"));
+                std::fs::write(&cesta, obsah)?;
+                nove.push(NewMedia {
+                    path: cesta.to_string_lossy().into_owned(),
+                    kind: f.druh.clone(),
+                    title: match f.nazov.trim() {
+                        "" if f.druh == "document" => "Dokument".into(),
+                        "" => "Fotka".into(),
+                        n => n.into(),
+                    },
+                    year: f.rok.clone(),
+                    ..Default::default()
+                });
+            }
+            self.zmen(|s| s.add_media(Some(osoba), &nove).map(|_| Some(osoba)))
+        })();
+        let _ = std::fs::remove_dir_all(&dir);
+        vysledok
+    }
+
+    pub fn fotka(&self, id: i64) -> Result<MediaItem, Chyba> {
+        self.store()?
+            .media_item(id)?
+            .ok_or_else(|| Chyba::Ina("Fotka sa v rodokmeni nenašla.".into()))
+    }
+
+    pub fn uprav_fotku(&mut self, id: i64, udaje: &MediaEdit) -> Result<Zmeneny, Chyba> {
+        self.zmen(|s| s.update_media(id, udaje).map(|()| None))
+    }
+
+    /// Odoberie fotku jednej osobe; `None` ju odstráni z celého rodokmeňa.
+    pub fn odober_fotku(&mut self, id: i64, osoba: Option<i64>) -> Result<Zmeneny, Chyba> {
+        self.zmen(|s| {
+            match osoba {
+                Some(o) => s.unassign_media(id, o),
+                None => s.delete_media(&[id]),
+            }
+            .map(|()| None)
+        })
+    }
+
+    /// Nový portrét ako výrez (JPG v base64), alebo `None` = bez portrétu.
+    pub fn nastav_portret(
+        &mut self,
+        osoba: i64,
+        vyrez: Option<String>,
+    ) -> Result<Zmeneny, Chyba> {
+        let zmena = match vyrez {
+            Some(data) => PortraitChange::Image {
+                data,
+                title: String::new(),
+            },
+            None => PortraitChange::Remove,
+        };
+        self.zmen(|s| s.set_portrait(osoba, &zmena).map(|()| Some(osoba)))
     }
 
     pub fn uprav_zvazok(

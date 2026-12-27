@@ -72,6 +72,10 @@ jobs:
           # rodinné údaje sa nemajú samy zálohovať do cloudu
           sed -i 's/<application/<application android:allowBackup="false"/' "$G/AndroidManifest.xml"
           grep -q 'allowBackup="false"' "$G/AndroidManifest.xml"
+          # aby aplikácia od Androidu 11 našla fotoaparát
+          sed -i '0,/<application/s//<queries><intent><action android:name="android.media.action.IMAGE_CAPTURE" \/><\/intent><\/queries>\n    <application/' "$G/AndroidManifest.xml"
+          grep -q IMAGE_CAPTURE "$G/AndroidManifest.xml"
+          python3 -c "import sys,xml.dom.minidom as x; x.parse(sys.argv[1])" "$G/AndroidManifest.xml"
           # na starších Androidoch nekresliť pod horný a dolný pruh systému
           find "$G" -name MainActivity.kt -exec sed -i '/enableEdgeToEdge/d' {} +
 

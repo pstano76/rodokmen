@@ -1,14 +1,14 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Rodokmeň",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "identifier": "sk.pstano.rodokmen",
   "build": { "frontendDist": "../web" },
   "app": {
     "withGlobalTauri": true,
     "windows": [{ "title": "Rodokmeň", "width": 412, "height": 892 }],
     "security": {
-      "csp": "default-src 'self'; img-src 'self' media: http://media.localhost; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost"
+      "csp": "default-src 'self'; img-src 'self' blob: media: http://media.localhost; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost"
     }
   },
   "bundle": {

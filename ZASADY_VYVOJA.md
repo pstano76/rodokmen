@@ -1,8 +1,8 @@
 # ZASADY_VYVOJA.md
 
 Projekt: rodinný rodokmeň pre Android na základe programu Atavia 2
-Verzia dokumentu: 0.7 (27.12.2026)
-Stav: 0.2.0 so zapisovaním overená na telefóne aj tablete. 0.3.0 (mazanie osoby, nahradenie novším súborom) čaká na skúšku
+Verzia dokumentu: 0.8 (27.12.2026)
+Stav: 0.3.0 overená na telefóne, tablete aj v prenose s počítačom. 0.4.0 s fotkami čaká na skúšku
 
 ## 1. Rozhodnutia
 
@@ -18,6 +18,8 @@ Stav: 0.2.0 so zapisovaním overená na telefóne aj tablete. 0.3.0 (mazanie oso
 | R8 | 27.12.2026 | Názov Rodokmeň, označenie sk.pstano.rodokmen (pôvodne N4), ak dodržíme licenčné podmienky | Schválil vlastník projektu |
 | R9 | 27.12.2026 | Repozitár aj APK sú verejné (nahrádza návrh N5) | Rodina si APK stiahne bez účtu a zdrojový kód je dostupný každému |
 | R10 | 27.12.2026 | Pridať mazanie osoby a nahradenie rodokmeňa novším súborom (verzia 0.3.0) | Schválil vlastník projektu |
+| R11 | 27.12.2026 | Fotky: prezeranie, pridanie z galérie a odfotením, portrét (verzia 0.4.0) | Schválil vlastník projektu |
+| R12 | 27.12.2026 | Fotky sa pri pridaní zmenšia na najviac 2 500 bodov na dlhšej strane | Schválil vlastník projektu |
 
 ## 2. Návrhy, ktoré ešte čakajú na schválenie
 
@@ -42,6 +44,9 @@ Stav: 0.2.0 so zapisovaním overená na telefóne aj tablete. 0.3.0 (mazanie oso
 11. Aplikácia upozorňuje na zmeny, ktoré ešte nie sú uložené v súbore mimo nej, aj pred odstránením rodokmeňa.
 12. Nahradenie novším súborom najprv ukáže, kto v novom súbore chýba, a starší stav odloží medzi zálohy (posledných 5). Ak odloženie zlyhá, nič sa nenahradí. Zmeny z dvoch zariadení aplikácia nespája.
 13. Odstránenie osoby vždy žiada potvrdenie a dá sa vrátiť krokom späť.
+14. Väčšia fotka sa uloží ako JPG s kvalitou 88 %, menšie JPG a PNG ostanú bez zmeny. Zmenšením sa stratia údaje zo snímky vrátane polohy GPS, malé fotky si ich nechajú.
+15. Snímok z tlačidla Odfotiť nejde do galérie. Android ho odloží v priečinku aplikácie a tá ho pri ďalšom spustení zmaže. Kto chce plný originál, odfotí bežným fotoaparátom a pridá z galérie.
+16. Portrét je samostatný výrez v pomere 3 : 4. Zmazanie fotky ho nezruší.
 
 ### Podpis
 
@@ -65,8 +70,8 @@ Stav: 0.2.0 so zapisovaním overená na telefóne aj tablete. 0.3.0 (mazanie oso
 |---|---|---|
 | E0 | Overenie prevodu a zápisu na vzorkách | Splnené 27.12.2026 |
 | E1 | Prvé APK: otvorí súbor, zoznam a hľadanie osôb, karta osoby | Karel IV: 305 osôb, Antika: 203 osôb priamo na telefóne. Splnené 27.12.2026 |
-| E2 | Zápis: úprava osoby, pridanie rodiča, partnera, dieťaťa, Späť, súbor pre počítač | Zmena z mobilu je viditeľná v počítači a naopak. Zápis a uloženie splnené na oboch zariadeniach 27.12.2026, chýba otvorenie súboru z mobilu v Atavii na počítači |
-| E3 | Fotky a fotenie dokumentov | Fotka z mobilu je pri osobe aj v počítači |
+| E2 | Zápis: úprava osoby, pridanie rodiča, partnera, dieťaťa, Späť, súbor pre počítač | Zmena z mobilu je viditeľná v počítači a naopak. Splnené 27.12.2026 |
+| E3 | Fotky a fotenie dokumentov | Fotka z mobilu je pri osobe aj v počítači. Vydané, chýba skúška na zariadeniach |
 | E4 | Strom na dotyk | Prechod medzi príbuznými ťuknutím |
 
 ## 6. Kontrolné čísla
@@ -111,14 +116,19 @@ Aplikácia 0.3.0, overené 27.12.2026: 8 skúšok na vymyslenej rodine a celé o
 
 Overené na telefóne a tablete 27.12.2026 (vlastník projektu): verzia 0.2.0, zápis, uloženie súboru a klávesnica.
 
+Overené 27.12.2026 (vlastník projektu): verzia 0.3.0 vrátane aktualizácie bez odinštalovania, mazania, nahradenia a prenosu s Ataviou na počítači.
+
+Aplikácia 0.4.0, overené 27.12.2026: 9 skúšok na vymyslenej rodine a ovládanie fotiek v Chrome vrátane priblíženia dvoma prstami, zmenšenia 3 000 × 4 000 na 1 875 × 2 500 a výrezu portrétu.
+
 Neoverené:
-- mazanie a nahradenie na Androide, otvorenie súboru z mobilu v Atavii na počítači,
+- galéria a fotoaparát na Androide, čitateľnosť matriky po zmenšení,
 - skutočná rodinná databáza a uložené zobrazenia stromov,
 - tablety a telefóny s 32-bitovým systémom, prvé APK je len pre 64-bitové,
 - rýchlosť na telefóne.
 
 ## 8. História dokumentu
 
+- 0.8 (27.12.2026): rozhodnutia R11 a R12, pravidlá 14 až 16, verzia 0.4.0.
 - 0.7 (27.12.2026): rozhodnutie R10, pravidlá 12 a 13, verzia 0.3.0.
 - 0.6 (27.12.2026): vydaná verzia 0.2.0 s trvalým podpisom, commit 8b904e0.
 - 0.5 (27.12.2026): zapisovanie vo verzii 0.2.0, pravidlá 9 až 11, podpis.
