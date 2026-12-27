@@ -1,8 +1,8 @@
 # ZASADY_VYVOJA.md
 
 Projekt: rodinný rodokmeň pre Android na základe programu Atavia 2
-Verzia dokumentu: 0.17 (27.12.2026)
-Stav: 0.7.0 so vzhľadom potvrdená. 0.11.0 so skúšobnou rodinou a úpravami rozmiestnenia potvrdená. 0.12.0 s mapou, navigáciou a menším počtom tlačidiel čaká na skúšku. Synchronizácia ostáva v pláne
+Verzia dokumentu: 0.18 (27.12.2026)
+Stav: 0.7.0 so vzhľadom potvrdená. 0.11.0 so skúšobnou rodinou a úpravami rozmiestnenia potvrdená. 0.12.0 s mapou a navigáciou potvrdená s jednou chybou (značky pri približovaní skákali). 0.13.0 s opravou, historickými udalosťami a hrobom čaká na skúšku. Synchronizácia ostáva v pláne
 
 ## 1. Rozhodnutia
 
@@ -43,6 +43,10 @@ Stav: 0.7.0 so vzhľadom potvrdená. 0.11.0 so skúšobnou rodinou a úpravami r
 | R33 | 27.12.2026 | Dve ponuky ⋮: na karte len úkony s osobou, nad zoznamom len úkony s rodokmeňom. Horná ceruzka otvorí formulár hneď | Schválil vlastník projektu |
 | R34 | 27.12.2026 | Pridáva sa ikonou + bez textu pri nadpise (Rodičia, Súrodenci, Deti, Ďalší partner, Fotky). Tlačidiel má byť čo najmenej | Želanie vlastníka projektu |
 | R35 | 27.12.2026 | Popisy údajov sú červené a tučné, údaje majú farbu bežného písma | Popis splýval s vyplnenými údajmi |
+| R36 | 27.12.2026 | Na časovej osi sú historické udalosti, ťuknutie ukáže, kto vtedy žil a koľko mal rokov. Dajú sa vypnúť | Želanie vlastníka projektu, kontext doby |
+| R37 | 27.12.2026 | Osobe, ktorá nežije, sa dá zapísať hrob s polohou: zo zariadenia, z fotky (EXIF) alebo ručne | Želanie vlastníka projektu |
+| R38 | 27.12.2026 | Posuvník rokov a čiary sťahovania na mape zatiaľ nie | Určil vlastník projektu |
+| R39 | 27.12.2026 | Pramene a zlúčenie zdvojených osôb idú pred synchronizáciou | Schválil vlastník projektu |
 
 ## 2. Návrhy, ktoré ešte čakajú na schválenie
 
@@ -97,6 +101,11 @@ Stav: 0.7.0 so vzhľadom potvrdená. 0.11.0 so skúšobnou rodinou a úpravami r
 41. Z rodokmeňa sa na internet neposiela nič, ani názvy miest. Navigácia dostane len miesto, na ktoré človek sám ťukol.
 42. Polohy sa nedopĺňajú samy. Aplikácia navrhne obec zo zoznamu v jadre, človek ju potvrdí a dá sa to vrátiť jedným krokom.
 43. Značky na mape nie sú štvorec ani kosoštvorec, tie patria mužovi a žene.
+44. Pri približovaní mapy sa poloha každej značky ráta na každej snímke nanovo. Zoskupujú sa až po skončení pohybu.
+45. Hrob je miesto pochovania druhu „cintorín“ s vlastnými súradnicami, uložené rovnako ako v Atavii. Spoločný hrob je jedno miesto viacerých osôb. Názov celej obce sa za hrob nesmie použiť, posunula by sa všetkým.
+46. Povolenie na polohu zariadenia sa pýta, len keď človek zvolí Som pri hrobe. Poloha ostáva v rodokmeni.
+47. Fotka na zistenie polohy sa vyberá cez súbory, nie cez výber fotiek Androidu, ten polohu z fotky odstráni.
+48. Do historických udalostí patrí len to, čo má overený dátum a zdroj v časti 6. Udalosti zapísané v Atavii do súboru rodokmeňa sa ukážu tiež.
 
 ### Vzhľad (od 0.7.0)
 
@@ -137,7 +146,8 @@ Stav: 0.7.0 so vzhľadom potvrdená. 0.11.0 so skúšobnou rodinou a úpravami r
 | E5 | Úplné úpravy, väzby, filtre, nastavenia (0.8.0), zámky a karta (0.8.1) | Všetko okrem prameňov sa dá zapísať v mobile. Vydané, skúšky vlastníka projektu po 0.11.0 sedia |
 | E6 | Výročia, časová os, štatistiky (0.9.0) | Počty súhlasia s Ataviou na počítači. Vydané, porovnanie s počítačom vlastník projektu výslovne nepotvrdil |
 | E7 | Export do GEDCOM a PDF (0.10.0) | GEDCOM z aplikácie otvorí iný program s rovnakým počtom osôb. Vydané, iný program neoverený |
-| E8 | Mapa miest z rodokmeňa, otvorenie miesta v navigácii (0.12.0) | Ťuknutie na miesto otvorí navigáciu na správnom mieste. Čaká na skúšku |
+| E8 | Mapa miest z rodokmeňa, otvorenie miesta v navigácii (0.12.0) | Ťuknutie na miesto otvorí navigáciu na správnom mieste. Potvrdené vlastníkom projektu 27.12.2026 |
+| E8b | Historické udalosti na osi, hrob s polohou, oprava mapy (0.13.0) | Počas 1. svetovej vojny žilo zo Skúšobnej rodiny 8 osôb. Skúšobná fotka dá polohu 49.43500, 18.78890. Čaká na skúšku |
 | E9 | Pramene a zlúčenie zdvojených osôb | Posledné rozdiely v úpravách oproti počítaču |
 | Plán | Synchronizácia cez Disk Google (časť 9) | Zmeny z telefónu a tabletu sú po dvoch synchronizáciách v oboch |
 
@@ -160,6 +170,25 @@ Rodín je viac než partnerstiev, lebo Atavia vytvorí rodinu aj deťom rodičov
 Otáznik namiesto dátumu narodenia, úmrtia alebo svadby Atavia prevedie na prázdny údaj.
 
 Kontrolná osoba: Karel IV. (13.5.1316 – 29.11.1378), 11 detí, 4 manželky, 10 fotiek.
+
+### Zdroje historických udalostí
+
+Základných 22 udalostí a ich dátumy sú prevzaté z Atavie 2.1.26. Doplnené udalosti, zdroje čítané 27.12.2026:
+
+| Udalosť | Zdroj |
+|---|---|
+| Cyril a Metod 863, Univerzita Karlova 1348, husitské vojny 1419 až 1436, Moháč 1526, tolerančný patent 1781, vyrovnanie 1867 | Pedagogická fakulta UK, významná historická data českých dějin (pages.pedf.cuni.cz) |
+| Uhorské kráľovstvo 1000, Štúrova slovenčina 1843, Matica slovenská 1863, Slovenský štát 14.3.1939, SNP 29.8.1944, Európska únia 1.5.2004, euro 1.1.2009 | slovakia.travel, prehľad dôležitých historických udalostí |
+| Vpád Tatárov 1241 až 1242 | Vojenský historický ústav (vhu.sk), Wikipedia: First Mongol invasion of Hungary |
+| Rákociho povstanie 1703 až 1711, Satmársky mier 30.4.1711 | SAV, Historický časopis 3/2018; Vojenský historický ústav |
+| Tereziánsky urbár 1767 | Zborník Právnickej fakulty Nový Sad 2023 |
+| Zrušenie poddanstva v Uhorsku 11.4.1848 (aprílové zákony) | Wikipedia: April Laws |
+| Cholera v Uhorsku 1872 až 1873 | Historický časopis 3/2024 |
+| Vysťahovalectvo do Ameriky od roku 1873 | M. M. Stolárik, Žilinská univerzita 2015. Koniec 1914 je začiatok vojny |
+| Menová reforma 1.6.1953 | Zákon 41/1953 Zb. (slov-lex.sk) |
+| Pandémia covidu 11.3.2020 až 5.5.2023 | ECDC, WHO |
+
+Deň bitky pri Moháči (29.8.1526) a koniec SNP (28.10.1944) sú doplnené zo všeobecne známych údajov, zdroj potvrdzuje august 1526 a noc z 27. na 28.10.1944.
 
 ## 7. Overené a neoverené
 
@@ -217,9 +246,13 @@ Potvrdené vlastníkom projektu 27.12.2026: skúška 0.11.0 sedí.
 
 Aplikácia 0.12.0, overené 27.12.2026: 19 skúšok na vymyslenej rodine a celé ovládanie v Chrome, svetlý aj tmavý vzhľad. Skúšobná rodina má na mape 12 miest a 1 bez polohy (Halič), Čadca má 5 osôb a 9 udalostí. Značka je na bode vypočítanom zo súradníc. Podklad v prehliadači je náhradný, skutočný server sa skúša pri zostavení na GitHube.
 
+Potvrdené vlastníkom projektu 27.12.2026: čísla skúšky 0.12.0 sedia. Hlásená chyba: značky na mape pri približovaní uskočili a vrátili sa.
+
+Aplikácia 0.13.0, overené 27.12.2026: chyba mapy zopakovaná v skúške (starý kód: značka uskočila až o 1 931 bodov, nový: menej než 1,5). 22 skúšok na vymyslenej rodine a celé ovládanie v Chrome, svetlý aj tmavý vzhľad. Poloha zariadenia je v prehliadači náhradná.
+
 Neoverené:
-- otvorenie miesta v Google Maps, Mapy.com a OsmAnd na skutočnom zariadení,
-- podklad mapy na skutočnom zariadení,
+- zistenie polohy zariadenia a povolenie naň na skutočnom zariadení,
+- poloha z fotky vybranej na skutočnom zariadení,
 - načítanie GEDCOM v inom rodokmeňovom programe,
 - väčšie písmo a vzhľad opačný než má zariadenie na skutočnom zariadení,
 - prevod stromov uložených v pôvodnom programe,
@@ -260,6 +293,7 @@ Program pre Windows sa synchronizácie nezúčastní (R17). Z počítača a doň
 
 ## 10. História dokumentu
 
+- 0.18 (27.12.2026): rozhodnutia R36 až R39, pravidlá 44 až 48, zdroje historických udalostí, verzia 0.13.0.
 - 0.17 (27.12.2026): rozhodnutia R32 až R35, pravidlo 36 zmenené, 39 až 43 nové, verzia 0.12.0.
 - 0.16 (27.12.2026): rozhodnutia R29 až R31, pravidlá 35 až 38, zistenia o mape v Atavii pre Windows, verzia 0.11.0.
 - 0.15 (27.12.2026): rozhodnutia R27 a R28, pravidlá 32 až 34, verzia 0.10.0.

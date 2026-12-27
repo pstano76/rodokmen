@@ -94,6 +94,8 @@ async function obsahOsi(telo) {
   const m = osVolby.mierka;
   const krok = [10, 20, 50, 100].find((k) => k * m >= 60) ?? 100;
   const x = (rok) => (rok - od) * m + 16;
+  const dejiny = pasDejin(nastavenia.dejiny ? await dejinyPre(od, po) : [], x, t.persons);
+  const hore = 36 + dejiny.vyska;
   const poradie = new Map(t.persons.map((o, i) => [o.id, i]));
   const rokySobasa = new Map();
   for (const s of t.marriages) if (s.year !== null) for (const id of [s.a, s.b]) rokySobasa.set(id, [...(rokySobasa.get(id) ?? []), s.year]);
@@ -101,23 +103,28 @@ async function obsahOsi(telo) {
   for (let r = Math.ceil(od / krok) * krok; r <= po; r += krok) roky.push(r);
   const letopocet = (o) => `${o.from_estimated ? "asi " : ""}${Math.floor(o.from)} – ${o.living ? "žije" : `${o.to_estimated ? "asi " : ""}${Math.floor(o.to)}`}`;
   const zmen = (o) => { osVolby.mierka = MIERKY[MIERKY.indexOf(m) + o]; ukazPrehlad(); };
-  const plocha = p("div", { class: "os-plocha", style: `width:${x(po) + 180}px;height:${t.persons.length * RIADOK + 40}px;--krok:${krok * m}px;--posun:${x(roky[0])}px` },
+  const plocha = p("div", { class: "os-plocha", style: `width:${x(po) + 180}px;height:${t.persons.length * RIADOK + hore + 4}px;--krok:${krok * m}px;--posun:${x(roky[0])}px` },
     p("div", { class: "os-roky" }, roky.map((r) => p("span", { style: `left:${x(r)}px` }, r))),
+    dejiny.prvky,
     t.persons.map((o) => p("button", {
       class: `os-osoba ${{ M: "muz", F: "zena" }[o.sex] ?? ""}`, "data-id": o.id, "aria-current": o.id === okolo && "true",
-      style: `top:${poradie.get(o.id) * RIADOK + 36}px;left:${x(o.from)}px`, klik: () => osobaZPrehladu(o.id),
+      style: `top:${poradie.get(o.id) * RIADOK + hore}px;left:${x(o.from)}px`, klik: () => osobaZPrehladu(o.id),
     }, p("span", {}, p("b", {}, o.name || "Bez mena"), " ", p("small", {}, letopocet(o))),
       p("i", { class: `${o.from_estimated ? "od-asi " : ""}${o.to_estimated ? "do-asi" : ""}`, style: `width:${Math.max((o.to - o.from) * m, 4)}px` }),
       (rokySobasa.get(o.id) ?? []).map((r) => p("em", { style: `left:${(r - o.from) * m}px` })))));
+  const zapnute = p("input", { type: "checkbox", checked: nastavenia.dejiny });
+  zapnute.addEventListener("change", async () => { await zmenNastavenie({ dejiny: zapnute.checked }); ukazPrehlad(); });
   const posuv = p("div", { class: "os-posuv", tabindex: "0" }, plocha);
   telo.addEventListener("hotovo", () => {
     const ja = plocha.querySelector("[aria-current]") ?? plocha.querySelector(".os-osoba");
-    posuv.scrollTo(ja.offsetLeft - 16, ja.offsetTop - posuv.clientHeight / 2);
+    posuv.scrollTo(ja.offsetLeft - 16, ja.offsetTop - (posuv.clientHeight + hore) / 2);
   }, { once: true });
   return [p("div", { class: "obsah os-ovladanie" }, volba,
-    p("div", { class: "os-mierka" }, p("span", { class: "tlmeny" }, `${pocetOsob(t.persons.length)}${t.skipped ? `, bez dátumov ${t.skipped}` : ""}. Prerušovaná čiara je odhad, krížik sobáš.`),
+    p("div", { class: "os-mierka" }, p("label", { class: "zaskrtnutie" }, zapnute, p("span", {}, "Historické udalosti")),
+      p("span", {}),
       p("button", { class: "ikona", "aria-label": "Oddialiť", disabled: m === MIERKY[0], klik: () => zmen(-1) }, ikona("uber")),
-      p("button", { class: "ikona", "aria-label": "Priblížiť", disabled: m === MIERKY.at(-1), klik: () => zmen(1) }, ikona("pridaj")))),
+      p("button", { class: "ikona", "aria-label": "Priblížiť", disabled: m === MIERKY.at(-1), klik: () => zmen(1) }, ikona("pridaj"))),
+    p("p", { class: "tlmeny" }, `${pocetOsob(t.persons.length)}${t.skipped ? `, bez dátumov ${t.skipped}` : ""}. Prerušovaná čiara je odhad, krížik sobáš.`)),
     posuv];
 }
 

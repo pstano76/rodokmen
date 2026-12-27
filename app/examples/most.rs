@@ -38,7 +38,7 @@ fn main() {
             "preved" => von(k.preved(heslo)),
             "zahod_odlozeny" => json!({ "ok": k.zahod_odlozeny() }),
             "otvor" => von(k.otvor(cislo("id") as u32, heslo)),
-            "karta" => von(k.karta(cislo("id"))),
+            "karta" => von(k.karta_s_hrobom(cislo("id"))),
             "predkovia" => von(k.predkovia(cislo("id"), cislo("generacii") as u8)),
             "potomkovia" => von(k.potomkovia(cislo("id"), cislo("generacii") as u8)),
             "odstran" => von(k.odstran(cislo("id") as u32)),
@@ -73,6 +73,21 @@ fn main() {
             "zdroj_mapy" => json!({ "ok": null }),
             "naviguj" => von(k.odkaz_na_miesto(u["miesto"].as_str().unwrap())),
             "casova_os" => von(k.casova_os(z(&u["okolo"]))),
+            "udalosti_osi" => von(k.udalosti_osi()),
+            "fotky_s_polohou" => von(k.fotky_s_polohou(cislo("osoba"))),
+            "poloha_zo_snimky" => {
+                use base64::Engine;
+                let data = base64::engine::general_purpose::STANDARD
+                    .decode(u["data"].as_str().unwrap())
+                    .unwrap();
+                json!({ "ok": rodokmen_lib::exif::poloha(&data) })
+            }
+            "uloz_hrob" => von(k.uloz_hrob(
+                cislo("osoba"),
+                &z(&u["udaje"]),
+                &z(&u["hrob"]),
+                z(&u["fotka"]),
+            )),
             "skupiny" => von(k.skupiny()),
             "podklad" => von(k.podklad()),
             "vlastne_udaje" => von(k.vlastne_udaje()),

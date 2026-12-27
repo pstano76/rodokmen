@@ -23,6 +23,8 @@ use atavia_core::{
 };
 use serde::{Deserialize, Serialize};
 
+pub mod hrob;
+
 /// Čo sa má oknu povedať. `HesloTreba` a `HesloZle` nie sú poruchy, okno si vypýta heslo.
 #[derive(Debug, Serialize, PartialEq)]
 #[serde(tag = "druh", content = "text")]
@@ -830,12 +832,19 @@ impl Kniznica {
 
     /// Pridá osobe fotky naraz, ako jeden krok. Fotku, ktorá v rodokmeni už je, jadro iba pripojí.
     pub fn pridaj_fotky(&mut self, osoba: i64, fotky: &[NovaFotka]) -> Result<Zmeneny, Chyba> {
+        let (dir, nove) = self.docasne_fotky(fotky)?;
+        let vysledok = self.zmen(|s| s.add_media(Some(osoba), &nove).map(|_| Some(osoba)));
+        let _ = std::fs::remove_dir_all(&dir);
+        vysledok
+    }
+
+    /// Jadro berie fotky z disku. Priečinok po zápise maže ten, kto si ho vypýtal.
+    fn docasne_fotky(&self, fotky: &[NovaFotka]) -> Result<(PathBuf, Vec<NewMedia>), Chyba> {
         use base64::Engine;
-        // jadro berie súbory z disku
         let dir = self.priecinok.join("fotky-tmp");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir)?;
-        let vysledok = (|| {
+        let zapis = || {
             let mut nove = Vec::new();
             for (i, f) in fotky.iter().enumerate() {
                 let obsah = base64::engine::general_purpose::STANDARD
@@ -860,10 +869,15 @@ impl Kniznica {
                     ..Default::default()
                 });
             }
-            self.zmen(|s| s.add_media(Some(osoba), &nove).map(|_| Some(osoba)))
-        })();
-        let _ = std::fs::remove_dir_all(&dir);
-        vysledok
+            Ok(nove)
+        };
+        match zapis() {
+            Ok(nove) => Ok((dir, nove)),
+            Err(e) => {
+                let _ = std::fs::remove_dir_all(&dir);
+                Err(e)
+            }
+        }
     }
 
     pub fn fotka(&self, id: i64) -> Result<MediaItem, Chyba> {
@@ -968,6 +982,11 @@ impl Kniznica {
     pub fn casova_os(&self, okolo: Option<i64>) -> Result<TimelineData, Chyba> {
         let ludia = okolo.map(|id| self.blizki(id)).transpose()?;
         Ok(self.store()?.timeline(ludia.as_deref())?)
+    }
+
+    /// Udalosti, ktoré si používateľ v Atavii zapísal na os do súboru rodokmeňa (JSON).
+    pub fn udalosti_osi(&self) -> Result<String, Chyba> {
+        Ok(self.store()?.timeline_events()?)
     }
 
     /// Miesta udalostí s polohou aj bez nej.

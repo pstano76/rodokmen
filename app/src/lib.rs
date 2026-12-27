@@ -1,6 +1,7 @@
 //! Rodokmeň pre Android: príkazy, ktoré volá okno. Celá práca s údajmi je v `kniznica.rs`
 //! a v prevzatom jadre Atavia 2 (`jadro/`).
 
+pub mod exif;
 pub mod kniznica;
 pub mod mapa;
 
@@ -14,6 +15,7 @@ use atavia_core::places::map::MapData;
 use atavia_core::safety::BackupInfo;
 use atavia_core::timeline::TimelineData;
 use atavia_core::{EventData, HistoryState, PersonData, Relative, RelativeSource};
+use kniznica::hrob::{Karta, NovyHrob, PolohaFotky};
 use kniznica::{
     Chyba, Gedcom, Kniznica, NavrhyPoloh, NovaFotka, Otvoreny, Podklad, Potomok, Predok, Rozdiel,
     Skupina, Strom, Vazba, Zmeneny, nazov_suboru,
@@ -68,8 +70,34 @@ fn otvor(stav: Stav, id: u32, heslo: Option<String>) -> Result<Otvoreny, Chyba> 
 }
 
 #[tauri::command(async)]
-fn karta(stav: Stav, id: i64) -> Result<atavia_core::PersonCard, Chyba> {
-    zamkni(&stav).karta(id)
+fn karta(stav: Stav, id: i64) -> Result<Karta, Chyba> {
+    zamkni(&stav).karta_s_hrobom(id)
+}
+
+#[tauri::command(async)]
+fn fotky_s_polohou(stav: Stav, osoba: i64) -> Result<Vec<PolohaFotky>, Chyba> {
+    zamkni(&stav).fotky_s_polohou(osoba)
+}
+
+/// Poloha z vybranej fotky, stačí jej začiatok v base64.
+#[tauri::command(async)]
+fn poloha_zo_snimky(data: String) -> Option<(f64, f64)> {
+    use base64::Engine;
+    let obsah = base64::engine::general_purpose::STANDARD
+        .decode(data)
+        .ok()?;
+    exif::poloha(&obsah)
+}
+
+#[tauri::command(async)]
+fn uloz_hrob(
+    stav: Stav,
+    osoba: i64,
+    udaje: PersonData,
+    hrob: NovyHrob,
+    fotka: Option<NovaFotka>,
+) -> Result<Zmeneny, Chyba> {
+    zamkni(&stav).uloz_hrob(osoba, &udaje, &hrob, fotka)
 }
 
 #[tauri::command(async)]
@@ -209,6 +237,11 @@ fn naviguj(app: tauri::AppHandle, stav: Stav, miesto: String) -> Result<(), Chyb
 #[tauri::command(async)]
 fn casova_os(stav: Stav, okolo: Option<i64>) -> Result<TimelineData, Chyba> {
     zamkni(&stav).casova_os(okolo)
+}
+
+#[tauri::command(async)]
+fn udalosti_osi(stav: Stav) -> Result<String, Chyba> {
+    zamkni(&stav).udalosti_osi()
 }
 
 #[tauri::command(async)]
@@ -501,6 +534,10 @@ pub fn run() {
             vyrocia,
             statistika,
             casova_os,
+            udalosti_osi,
+            fotky_s_polohou,
+            poloha_zo_snimky,
+            uloz_hrob,
             mapa_miest,
             navrhy_poloh,
             dopln_polohy,

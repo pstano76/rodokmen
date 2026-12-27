@@ -908,7 +908,7 @@ async function karta() {
 }
 
 async function prehlady() {
-  const dnes = (() => { const d = new Date(); return { year: d.getFullYear(), month: d.getMonth() + 1, day: d.getDate() }; })();
+  const dnes = (() => { const [year, month, day] = new Date().toLocaleDateString("sv", { timeZone: "Europe/Bratislava" }).split("-").map(Number); return { year, month, day }; })(); // pásmo ako v prehliadači
   for (const [meno, rozmer] of [["telefon", { width: 412, height: 892 }], ["tablet", { width: 1200, height: 750 }]]) {
     const { s, volaj, chyby, koniec } = await spusti(rozmer);
     const foto = (m) => s.screenshot({ path: join(snimky, `prehlady-${meno}-${m}.png`) });
@@ -1117,6 +1117,7 @@ async function vystupy() {
 }
 
 const SKUSOBNA = join(WEB, "../vzorky/Skusobna_rodina.atavia");
+const VZORKY = join(dirname(fileURLToPath(import.meta.url)), "../vzorky");
 /** Čo je na obrazovke príliš malé na prst (pod 44 bodov), zle čitateľné (kontrast pod 4,5 : 1), skrátené alebo širšie než obrazovka. */
 const MERANIE = () => {
   const vid = (e) => { const r = e.getBoundingClientRect(); if (r.width < 1 || r.height < 1 || r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) return false;
@@ -1234,6 +1235,38 @@ async function mapa() {
     const po = await kde();
     assert.ok(Math.abs(po.x - pred.x - 30) < 1.5 && Math.abs(po.y - pred.y - 20) < 1.5, `posun ${po.x - pred.x} ${po.y - pred.y}`);
     assert.ok(await s.locator(".mapa-list").isVisible());
+    // pomalé približovanie dvoma prstami: značky sa ani na jednej snímke nepohnú zo svojho miesta
+    const skok = await s.evaluate(async () => {
+      const m = document.querySelector(".mapa"), r = m.getBoundingClientRect(), v = mapaVolby.pohlad;
+      m.setPointerCapture = () => {};
+      const [x, y] = [r.left + r.width / 2, r.top + 160];
+      const prst = (typ, id, o) => m.dispatchEvent(new PointerEvent(typ, { pointerId: id, clientX: x + o, clientY: y, bubbles: true }));
+      const snimka = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+      let najviac = 0, snimok = 0;
+      const zmeraj = () => {
+        const l = document.querySelector(".mapa-list"), stred = [r.left + r.width / 2, r.top + (r.height - (l.hidden ? 0 : l.offsetHeight)) / 2];
+        const [cx, cy] = naBody(v.lat, v.lon, v.z);
+        for (const e of document.querySelectorAll(".znacka")) {
+          const [bx, by] = naBody(e.miesta[0].lat, e.miesta[0].lon, v.z), q = e.querySelector("i").getBoundingClientRect();
+          najviac = Math.max(najviac, Math.abs(q.left + q.width / 2 - stred[0] - bx + cx), Math.abs(q.bottom - stred[1] - by + cy));
+          snimok++;
+        }
+      };
+      const povodne = { ...v };
+      prst("pointerdown", 11, -60); prst("pointerdown", 12, 60);
+      for (const smer of [0.4, -0.4]) for (let i = 1; i <= 60; i++) {
+        const o = 60 + (smer > 0 ? i : 60 - i) * 0.4;
+        prst("pointermove", 11, -o); prst("pointermove", 12, o);
+        await snimka();
+        zmeraj();
+      }
+      prst("pointerup", 11, -60); prst("pointerup", 12, 60);
+      await new Promise((ok) => setTimeout(ok, 300));
+      zmeraj();
+      delete m.setPointerCapture;
+      return { najviac, snimok, vratilo: Math.abs(v.z - povodne.z) };
+    });
+    assert.ok(skok.snimok > 100 && skok.najviac < 1.5 && skok.vratilo < 0.01, `značky ušli o ${JSON.stringify(skok)}`);
     // meno otvorí kartu a Späť vráti mapu tam, kde bola
     await s.locator(".mapa-udalosti .meno-odkaz").first().click();
     await nadpis(s).waitFor();
@@ -1279,6 +1312,184 @@ async function mapa() {
   }
 }
 
+/** Hrob: poloha z fotky, zo zariadenia aj ručne; čo sa zapíše a čo ukáže karta a mapa. */
+async function hrob() {
+  for (const [meno, rozmer] of [["telefon", { width: 412, height: 892 }], ["tablet", { width: 1280, height: 800 }]]) {
+    const { s, volaj, chyby, koniec } = await spusti(rozmer, SKUSOBNA);
+    const foto = (m) => s.screenshot({ path: join(snimky, `hrob-${meno}-${m}.png`) });
+    await tuk(s, "Otvoriť súbor");
+    await nadpis(s).waitFor();
+    // žijúca osoba hrob nemá
+    assert.equal(await s.getByRole("button", { name: "Pridať hrob" }).count(), 0);
+    const jan = (await volaj("otvor", { id: 1, heslo: null })).ok.osoby.find((o) => o.given === "Ján" && o.surname === "Vzorkovský").id;
+    await s.evaluate((id) => prejdi(id), jan);
+    await s.waitForFunction(() => document.querySelector("#karta h1")?.textContent.includes("Ján"));
+    await s.getByRole("button", { name: "Pridať hrob" }).scrollIntoViewIfNeeded();
+    await foto("karta-bez");
+    const pred = (await volaj("karta", { id: jan })).ok;
+    await tuk(s, "Pridať hrob");
+    assert.equal(await s.getByLabel("Názov hrobu").inputValue(), "Hrob Vzorkovský Ján");
+    // bez polohy sa neuloží
+    await tuk(s, "Uložiť");
+    await text(s, /Chýba poloha hrobu/);
+    await tuk(s, "Rozumiem");
+    // fotka bez polohy
+    await tuk(s, "Zistiť polohu");
+    await foto("odkial");
+    let [vyber] = await Promise.all([s.waitForEvent("filechooser"), s.getByRole("button", { name: /^Z fotky v zariadení/ }).click()]);
+    await vyber.setFiles(join(VZORKY, "obrazky/dom.jpg"));
+    await text(s, "V tejto fotke poloha nie je");
+    await tuk(s, "Rozumiem");
+    // fotka s polohou
+    await tuk(s, "Zistiť polohu");
+    [vyber] = await Promise.all([s.waitForEvent("filechooser"), s.getByRole("button", { name: /^Z fotky v zariadení/ }).click()]);
+    await vyber.setFiles(join(VZORKY, "Hrob_s_polohou.jpg"));
+    await text(s, "Pridať aj medzi fotky osoby");
+    assert.equal(await s.getByLabel(/^Poloha/).inputValue(), "49.43500, 18.78890");
+    await s.getByLabel("Názov hrobu").fill("Čadca, cintorín, hrob Vzorkovských");
+    await foto("formular");
+    await tuk(s, "Uložiť");
+    await s.locator(".hrob").waitFor();
+    await s.locator(".hrob").scrollIntoViewIfNeeded();
+    await s.waitForTimeout(200);
+    await foto("karta");
+    const po = (await volaj("karta", { id: jan })).ok;
+    assert.deepEqual(po.hrob, { miesto: "Čadca, cintorín, hrob Vzorkovských", lat: 49.435, lon: 18.7889, spolu: [] });
+    assert.equal(po.media.length, pred.media.length + 1);
+    // ostatné údaje osoby ostali
+    assert.deepEqual(po.events.filter((u) => u.kind !== "burial").map((u) => [u.kind, u.date, u.place]), pred.events.map((u) => [u.kind, u.date, u.place]));
+    assert.deepEqual([po.names, po.attributes, po.notes, po.groups], [pred.names, pred.attributes, pred.notes, pred.groups]);
+    // z karty do navigácie
+    await s.locator(".hrob .text-odkaz").click();
+    await s.getByRole("button", { name: "Otvoriť v navigácii" }).click();
+    await s.waitForFunction(() => window.__otvorene?.includes("49.435000,18.788900"));
+    // Čadca sa na mape neposunula
+    const cadca = (await volaj("mapa_miest", { okolo: null })).ok.places.find((m) => m.name === "Čadca");
+    assert.notEqual(cadca.lat, 49.435);
+    // úprava: poloha zariadenia, prvé meranie je hrubé
+    await s.evaluate(() => {
+      const poloha = {
+        clearWatch: () => { window.__zastavene = true; },
+        watchPosition: (ok) => { setTimeout(() => ok({ coords: { latitude: 49.1, longitude: 18.1, accuracy: 900 } }), 50); setTimeout(() => ok({ coords: { latitude: 49.43612, longitude: 18.79034, accuracy: 4.6 } }), 400); return 7; },
+      };
+      Object.defineProperty(navigator, "geolocation", { configurable: true, value: poloha });
+    });
+    await tuk(s, "Upraviť hrob");
+    await tuk(s, "Zistiť polohu");
+    await s.getByRole("button", { name: /^Z fotky: Hrob/ }).waitFor(); // aj fotka v rodokmeni má polohu
+    await s.getByRole("button", { name: /^Som pri hrobe/ }).click();
+    await text(s, "Poloha zariadenia, presnosť asi 5 m");
+    assert.equal(await s.getByLabel(/^Poloha/).inputValue(), "49.43612, 18.79034");
+    assert.ok(await s.evaluate(() => window.__zastavene));
+    // odmietnuté povolenie povie, kde ho zapnúť
+    await s.evaluate(() => { navigator.geolocation.watchPosition = (_, zle) => { setTimeout(() => zle({ code: 1 }), 20); return 8; }; });
+    await tuk(s, "Zistiť polohu");
+    await s.getByRole("button", { name: /^Som pri hrobe/ }).click();
+    await text(s, /nemá povolenie na polohu/);
+    await tuk(s, "Rozumiem");
+    // názov celej obce neprejde
+    await s.getByLabel("Názov hrobu").fill("Čadca");
+    await tuk(s, "Uložiť");
+    await text(s, /celé miesto, nielen hrob/);
+    await tuk(s, "Rozumiem");
+    await s.getByLabel("Názov hrobu").fill("Čadca, starý cintorín, hrob 12");
+    await tuk(s, "Uložiť");
+    await text(s, "49.43612, 18.79034");
+    // spoločný hrob: stačí rovnaký názov, poloha sa doplní sama
+    const maria = pred.unions[0].partner.id;
+    await s.evaluate((id) => prejdi(id), maria);
+    await s.waitForFunction((n) => document.querySelector("#karta h1")?.textContent.includes(n), pred.unions[0].partner.given);
+    await tuk(s, "Pridať hrob");
+    await s.getByLabel("Názov hrobu").fill("Čadca, starý cintorín, hrob 12");
+    await s.getByLabel(/^Poloha/).focus();
+    await text(s, "Poloha tohto miesta už v rodokmeni je");
+    await tuk(s, "Uložiť");
+    await text(s, "Spoločný hrob: Ján Vzorkovský");
+    await s.locator(".hrob").scrollIntoViewIfNeeded();
+    await foto("spolocny");
+    // zamknutá osoba hrob ukáže, ale nedá zmeniť
+    await volaj("zamkni_osobu", { id: maria, zamknuta: true });
+    await s.evaluate((id) => ukazOsobu(id), maria);
+    await s.waitForFunction(() => !document.querySelector('[aria-label="Upraviť hrob"]'));
+    assert.equal(await s.locator(".hrob").count(), 1);
+    assert.deepEqual(chyby, []);
+    await koniec();
+  }
+}
+
+/** Historické udalosti na osi: rozloženie popisov, kto vtedy žil, vypnutie, vlastné udalosti zo súboru. */
+async function dejiny() {
+  for (const [meno, rozmer] of [["telefon", { width: 412, height: 892 }], ["tablet", { width: 1280, height: 800 }]]) {
+    const { s, volaj, chyby, koniec } = await spusti(rozmer, SKUSOBNA);
+    const foto = (m) => s.screenshot({ path: join(snimky, `dejiny-${meno}-${m}.png`) });
+    await tuk(s, "Otvoriť súbor");
+    await nadpis(s).waitFor();
+    if (meno === "telefon") await tuk(s, "Späť na zoznam");
+    await s.locator("#prehlady").click();
+    await tuk(s, "Časová os");
+    if (meno === "tablet") { await s.locator(".os-osoba").first().waitFor(); await s.getByLabel("Všetkých").click(); }
+    await text(s, /26 osôb/);
+    await s.locator(".os-dejiny button").first().waitFor();
+    await s.waitForTimeout(250);
+    await foto("os");
+    // popisy sa neprekrývajú, žiadna udalosť sa nestratila, tieň sedí s rokmi
+    const kontrola = () => s.evaluate(async () => {
+      const r = [...document.querySelectorAll(".os-dejiny button")].map((e) => e.getBoundingClientRect());
+      const prekryv = r.some((a, i) => r.some((b, j) => j > i && a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5));
+      const orezane = [...document.querySelectorAll(".os-dejiny button")].filter((e) => e.scrollWidth > e.clientWidth + 1).length;
+      const pocet = [...document.querySelectorAll(".os-dejiny button")].reduce((n, e) => n + 1 + (+(e.querySelector("b")?.textContent ?? 0)), 0);
+      const t = await invoke("casova_os", { okolo: null }), od = Math.floor(Math.min(...t.persons.map((o) => o.from)) / 10) * 10, po = Math.ceil(Math.max(...t.persons.map((o) => o.to)) / 10) * 10;
+      const vsetky = await dejinyPre(od, po), vojna = vsetky.find((u) => u.nazov === "1. svetová vojna");
+      const tien = [...document.querySelectorAll(".os-doba")].map((e) => [e.offsetLeft, e.offsetWidth]), m = osVolby.mierka;
+      return { prekryv, orezane, pocet, ma: vsetky.length, m, tien: tien.some(([x, w]) => Math.abs(x - ((vojna.od - od) * m + 16)) < 1.5 && Math.abs(w - Math.max(3, (vojna.po - vojna.od) * m)) < 1.5) };
+    });
+    const k1 = await kontrola();
+    assert.ok(!k1.prekryv && !k1.orezane && k1.tien && k1.pocet === k1.ma, JSON.stringify(k1));
+    // kto žil počas 1. svetovej vojny
+    await s.locator(".os-dejiny button", { hasText: "1. svetová vojna" }).evaluate((e) => e.click());
+    const moznosti = s.locator("#okno .moznosti button");
+    await moznosti.first().waitFor();
+    if (await s.locator("#okno h2", { hasText: "Udalosti" }).count()) await moznosti.filter({ hasText: "1. svetová vojna" }).click();
+    await text(s, /^28\.7\.1914 – 11\.11\.1918\./);
+    await foto("vojna");
+    const zili = await s.locator("#okno .moznosti button").allTextContents();
+    console.log("  počas 1. svetovej vojny:", zili.length, zili.join(" | "));
+    const os = (await volaj("casova_os", { okolo: null })).ok.persons;
+    assert.equal(zili.length, os.filter((o) => o.from < 1918.87 && o.to > 1914.57).length);
+    // meno otvorí kartu, Späť vráti os
+    await s.locator("#okno .moznosti button", { hasText: "Ján Vzorkovský" }).click();
+    await s.waitForFunction(() => document.querySelector("#karta h1")?.textContent.includes("Ján"));
+    await s.goBack();
+    await s.locator(".os-dejiny").waitFor();
+    // priblíženie oddelí ďalšie udalosti
+    const popisov = await s.locator(".os-dejiny button").count();
+    await tuk(s, "Priblížiť"); await tuk(s, "Priblížiť");
+    await s.waitForTimeout(300);
+    assert.ok(await s.locator(".os-dejiny button").count() > popisov);
+    const k2 = await kontrola();
+    assert.ok(!k2.prekryv && k2.tien && k2.pocet === k2.ma, JSON.stringify(k2));
+    await foto("priblizene");
+    // vypnutie sa zapamätá
+    await s.getByLabel("Historické udalosti").uncheck();
+    await s.locator(".os-dejiny").waitFor({ state: "detached" });
+    await tuk(s, "Výročia"); await tuk(s, "Časová os");
+    await s.locator(".os-osoba").first().waitFor();
+    assert.equal(await s.locator(".os-dejiny, .os-doba").count(), 0);
+    await s.getByLabel("Historické udalosti").check();
+    await s.locator(".os-dejiny").waitFor();
+    // čítanie dátumov vrátane tých, ktoré si človek zapísal v Atavii
+    assert.deepEqual(await s.evaluate(() => [dejinna("a", "14. 6. 1866", "", 1), dejinna("b", "1866", "1867", 1), dejinna("c", "hocičo", "", 1), dejinna("", "1866", "", 1)].map((u) => u && [u.kedy, Math.floor(u.od), u.trva])),
+      [["14.6.1866", 1866, false], ["1866 – 1867", 1866, true], null, null]);
+    assert.deepEqual(await s.evaluate(() => DEJINY.filter((x) => !dejinna(...x)).length), 0);
+    assert.deepEqual(chyby, []);
+    await koniec();
+  }
+}
+
+await hrob();
+console.log("hrob v poriadku");
+await dejiny();
+console.log("dejiny v poriadku");
 await mapa();
 console.log("mapa v poriadku");
 await rozmery();

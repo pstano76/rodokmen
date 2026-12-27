@@ -15,6 +15,10 @@ Vytvára ho `app/examples/vzorka.rs` (`cargo run -p rodokmen --example vzorka`),
 | Zamknutá osoba | Jozef Vzorkovský |
 | Úvodná osoba | Tomáš Vzorkovský |
 | Miesto bez polohy | Halič |
+| Miesta na mape, Čadca | 12 miest, v Čadci 5 osôb a 9 udalostí |
+| Žili počas 1. svetovej vojny (časová os, všetci) | 8, medzi nimi Ján Vzorkovský, 17 rokov |
+
+`Hrob_s_polohou.jpg` má v hlavičke polohu ako z fotoaparátu: 49.43500, 18.78890.
 
 ## Kde čo vyskúšať
 

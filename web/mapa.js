@@ -74,7 +74,7 @@ function zivaMapa(plocha, miesta, sPodkladom) {
     tl("vsetko", "Ukázať všetky miesta", () => { ukazMiesto(null); Object.assign(v, pohladNa(miesta, w(), h())); kresli(); })), zdroj, list);
 
   const urovne = new Map(); // celé priblíženie → vrstva s dlaždicami
-  let podklad = sPodkladom, nakreslene = null, ram = 0;
+  let podklad = sPodkladom, zoskupene = null, ram = 0, pokoj = 0;
   const kresli = () => { ram ||= requestAnimationFrame(() => { ram = 0; if (plocha.isConnected) prekresli(); }); };
 
   function prekresli() {
@@ -86,12 +86,21 @@ function zivaMapa(plocha, miesta, sPodkladom) {
       const m = 2 ** (v.z - z), [cx, cy] = naBody(v.lat, v.lon, z);
       u.vrstva.style.transform = `translate(${w() / 2 + (u.x0 - cx) * m}px, ${h() / 2 + (u.y0 - cy) * m}px) scale(${m})`;
     }
-    const [sx, sy] = naBody(v.lat, v.lon, v.z);
-    if (nakreslene === null || Math.abs(nakreslene.z - v.z) > 0.01) {
-      nakreslene = { z: v.z, x: sx, y: sy };
-      nakresliZnacky(sx, sy);
+    // Kým sa približuje, značky držia svoje miesto a zoskupia sa nanovo až po skončení.
+    if (zoskupene === null || Math.abs(zoskupene - v.z) > 1) nakresliZnacky();
+    else if (zoskupene !== v.z) {
+      clearTimeout(pokoj);
+      pokoj = setTimeout(() => { if (prsty.size > 1) return; nakresliZnacky(); umiestniZnacky(); }, 180);
     }
-    znacky.style.transform = `translate(${w() / 2 + nakreslene.x - sx}px, ${h() / 2 + nakreslene.y - sy}px)`;
+    umiestniZnacky();
+  }
+  /** Každá značka vždy presne na svojom mieste, rátané pre práve platné priblíženie. */
+  function umiestniZnacky() {
+    const [sx, sy] = naBody(v.lat, v.lon, v.z), [dx, dy] = [w() / 2 - sx, h() / 2 - sy];
+    for (const e of znacky.children) {
+      const [x, y] = naBody(e.miesta[0].lat, e.miesta[0].lon, v.z);
+      e.style.transform = `translate(${x + dx}px, ${y + dy}px)`;
+    }
   }
 
   function dlazdice(z) {
@@ -122,13 +131,16 @@ function zivaMapa(plocha, miesta, sPodkladom) {
     if (u.obrazky.size > 80) for (const [kluc, i] of u.obrazky) if (!potrebne.has(kluc)) { i.remove(); u.obrazky.delete(kluc); }
   }
 
-  function nakresliZnacky(sx, sy) {
+  function nakresliZnacky() {
+    zoskupene = v.z;
+    clearTimeout(pokoj);
+    const [sx, sy] = naBody(v.lat, v.lon, v.z);
     const obsadene = [];
     znacky.replaceChildren(...zoskup(miesta, v.z).map((q) => {
       const [x, y] = [q.x - sx, q.y - sy], prve = q.miesta[0];
       const viac = q.miesta.length > 1;
       const e = p("button", {
-        type: "button", class: `znacka ${viac ? "viac" : ""}`, style: `left:${x}px;top:${y}px`, "aria-pressed": String(q.miesta.some((m) => m.name === mapaVolby.vybrane)),
+        type: "button", class: `znacka ${viac ? "viac" : ""}`, "aria-pressed": String(q.miesta.some((m) => m.name === mapaVolby.vybrane)),
         "aria-label": viac ? `${prve.name} a ďalšie: ${q.miesta.length}` : prve.name,
       }, p("i", {}, viac && q.miesta.length));
       e.miesta = q.miesta;
@@ -208,7 +220,9 @@ function zivaMapa(plocha, miesta, sPodkladom) {
     kresli();
   });
   const pusti = (e) => {
-    if (!prsty.delete(e.pointerId) || prsty.size) return;
+    if (!prsty.delete(e.pointerId)) return;
+    kresli();
+    if (prsty.size) return;
     if (e.type === "pointerup" && zaciatok && !zaciatok.pohyb) {
       const z = document.elementsFromPoint(e.clientX, e.clientY).find((q) => q.closest?.(".znacka"))?.closest(".znacka");
       if (z) tuk(z);

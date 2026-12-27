@@ -80,6 +80,9 @@ jobs:
           # aby aplikácia od Androidu 11 našla fotoaparát
           sed -i '0,/<application/s//<queries><intent><action android:name="android.media.action.IMAGE_CAPTURE" \/><\/intent><\/queries>\n    <application/' "$G/AndroidManifest.xml"
           grep -q IMAGE_CAPTURE "$G/AndroidManifest.xml"
+          # poloha hrobu; Android sa na povolenie spýta až pri prvom použití
+          sed -i '0,/<application/s//<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" \/>\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" \/>\n    <uses-feature android:name="android.hardware.location.gps" android:required="false" \/>\n    <application/' "$G/AndroidManifest.xml"
+          grep -q ACCESS_FINE_LOCATION "$G/AndroidManifest.xml"
           python3 -c "import sys,xml.dom.minidom as x; x.parse(sys.argv[1])" "$G/AndroidManifest.xml"
           # na starších Androidoch nekresliť pod horný a dolný pruh systému
           find "$G" -name MainActivity.kt -exec sed -i '/enableEdgeToEdge/d' {} +

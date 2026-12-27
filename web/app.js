@@ -56,13 +56,13 @@ function okno({ nadpis, text, pole, hodnota, chyba, ano = "Rozumiem", nie }) {
     (vstup ?? form.querySelector(".hlavne")).focus();
   });
 }
-/** Výber z možností. Vráti poradie, alebo `null` pri zrušení. */
-function vyberMoznost(nadpis, moznosti) {
+/** Výber z možností, prípadne s vetou pod nadpisom. Vráti poradie, alebo `null` pri zrušení. */
+function vyberMoznost(nadpis, moznosti, uvod) {
   return new Promise((hotovo) => {
     const d = $("okno");
     let vybrane = null;
     d.replaceChildren(p("div", { class: "hlava-okna" }, p("h2", {}, nadpis),
-      p("button", { class: "ikona", "aria-label": "Zrušiť", klik: () => d.close() }, ikona("zavri"))), p("div", { class: `moznosti ${moznosti.length > 6 || moznosti.some((m) => m.trieda === "pol") ? "husto" : ""}` },
+      p("button", { class: "ikona", "aria-label": "Zrušiť", klik: () => d.close() }, ikona("zavri"))), uvod && p("p", {}, uvod), p("div", { class: `moznosti ${moznosti.length > 6 || moznosti.some((m) => m.trieda === "pol") ? "husto" : ""}` },
       moznosti.map((m, i) => {
         const { text, popis, vypnute, ikona: znak, trieda = "" } = typeof m === "string" ? { text: m } : m;
         return p("button", { class: `tlacidlo ${trieda}`, disabled: !!vypnute, klik: () => { vybrane = i; d.close(); } },
@@ -480,6 +480,9 @@ function udalostText(u) {
   ].filter(Boolean);
   return [POPISY.events[u.kind] ?? u.kind, riadky.join("\n") || "bez podrobností"];
 }
+/** Miesto pochovania, ktoré je hrobom, má vlastnú časť; pri pohrebe ostane dátum a zvyšok. */
+const udalostiNaKarte = (k) => !k.hrob ? k.events : k.events.map((u) => (u.kind === "burial" ? { ...u, place: "" } : u))
+  .filter((u) => u.kind !== "burial" || u.date || u.description || u.details.length || u.unverified || u.citations.length);
 /** Na karte sa miesto dá ťuknúť: navigácia alebo mapa. */
 function udalost(u) {
   const [nazov, text] = udalostText(u);
@@ -655,7 +658,7 @@ function obsahKarty(k) {
     !k.unions.length && !k.locked && cast("Partneri a deti", oddiel("Partneri a deti",
       podnadpis(k, "Partner", pridajPartnera),
       podnadpis(k, "Deti", ["pridaj", "Pridať dieťa", () => pridajPribuzneho(k, "dieta")])), k),
-    cast("Život", oddiel("Život", zoznamUdajov([...ineMena, ...k.events.map(udalost)])), k, ["uprav", "Upraviť: Život", () => upravOsobu(k, "Narodenie")]),
+    cast("Život", oddiel("Život", zoznamUdajov([...ineMena, ...udalostiNaKarte(k).map(udalost)]), hrobNaKarte(k)), k, ["uprav", "Upraviť: Život", () => upravOsobu(k, "Narodenie")]),
     cast("Údaje", oddiel("Ďalšie údaje", zoznamUdajov(k.attributes.map((a) => udaj(nazovUdaja(a), a.value)))), k, ["uprav", "Upraviť: Údaje", () => upravOsobu(k, "Ďalšie údaje a kontakty")]),
     cast("Poznámky", oddiel("Poznámky", k.notes.map((n) => p("p", { class: "udaj" }, n.kind === "registry" ? `Matriky: ${n.text}` : n.text))), k, ["uprav", "Upraviť: Poznámky", () => upravOsobu(k, "Poznámky")]),
     oddielFotiek(k),

@@ -892,3 +892,137 @@ fn skusobna_rodina() {
     assert_eq!(deti, [1, 2]);
     std::fs::remove_dir_all(p).unwrap();
 }
+
+#[test]
+fn hrob_s_polohou() {
+    use base64::Engine;
+    use rodokmen_lib::kniznica::NovaFotka;
+    use rodokmen_lib::kniznica::hrob::NovyHrob;
+    let p = priecinok("hrob");
+    let mut k = Kniznica::nova(p.clone()).unwrap();
+    k.odloz(&rodz(None)).unwrap();
+    let o = k.preved(None).unwrap();
+    let kto = |m: &str| o.osoby.iter().find(|x| x.given == m).unwrap().id;
+    let (jan, maria, peter) = (kto("Ján"), kto("Mária"), kto("Peter"));
+    // zomrel v Žiline, ktorá má svoju polohu; `hrob` je miesto pochovania
+    let udaje = |meno: &str, hrob: &str| PersonData {
+        sex: Some(Sex::Male),
+        names: vec![Name {
+            given: meno.into(),
+            surname: "Skúšobný".into(),
+            kind: NameKind::Primary,
+            ..Default::default()
+        }],
+        events: ["death", "burial"]
+            .iter()
+            .map(|kind| EventData {
+                kind: (*kind).into(),
+                date: "1960".into(),
+                place: if *kind == "death" { "Žilina" } else { hrob }.into(),
+                ..Default::default()
+            })
+            .collect(),
+        ..Default::default()
+    };
+    k.uprav_osobu(jan, &udaje("Ján", "Žilina")).unwrap();
+    let zilina = k.navrhy_poloh().unwrap().navrhy[0].place;
+    let poloha = |place, lat, lon| CoordinateItem {
+        place,
+        lat,
+        lon,
+        kind: "town".into(),
+        municipality: None,
+    };
+    k.dopln_polohy(&[poloha(zilina, 49.22, 18.74)]).unwrap();
+    assert_eq!(k.karta_s_hrobom(jan).unwrap().hrob, None);
+
+    let novy = |nazov: &str| NovyHrob {
+        nazov: nazov.into(),
+        lat: 49.435,
+        lon: 18.7889,
+    };
+    // celé mesto sa hrobom stať nesmie, ani chybná fotka nesmie nechať polovicu zápisu
+    let krokov = k.historia().unwrap().undo;
+    let chyba = k.uloz_hrob(jan, &udaje("Ján", "Žilina"), &novy("Žilina"), None);
+    assert!(matches!(chyba, Err(Chyba::Ina(t)) if t.contains("Žilina, cintorín")));
+    let zla = NovaFotka {
+        data: "bm9wZQ==".into(),
+        druh: "photo".into(),
+        nazov: "Hrob".into(),
+        rok: String::new(),
+    };
+    let hrob = "Žilina, cintorín, hrob Skúšobných";
+    assert!(
+        k.uloz_hrob(jan, &udaje("Ján", hrob), &novy(hrob), Some(zla))
+            .is_err()
+    );
+    assert_eq!(k.historia().unwrap().undo, krokov);
+
+    // hrob aj s fotkou je jeden krok a fotka si polohu nesie ďalej
+    let snimka = std::fs::read(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../vzorky/Hrob_s_polohou.jpg"
+    ))
+    .unwrap();
+    let (lat, lon) = rodokmen_lib::exif::poloha(&snimka).unwrap();
+    assert!((lat - 49.435).abs() < 1e-5 && (lon - 18.7889).abs() < 1e-5);
+    let fotka = NovaFotka {
+        data: base64::engine::general_purpose::STANDARD.encode(&snimka),
+        druh: "photo".into(),
+        nazov: "Hrob".into(),
+        rok: String::new(),
+    };
+    let z = k
+        .uloz_hrob(jan, &udaje("Ján", hrob), &novy(hrob), Some(fotka))
+        .unwrap();
+    assert_eq!(z.historia.undo.as_deref(), Some("Hrob: Ján Skúšobný"));
+    let h = k.karta_s_hrobom(jan).unwrap().hrob.unwrap();
+    assert_eq!(
+        (h.miesto.as_str(), h.lat, h.lon, h.spolu.len()),
+        (hrob, Some(49.435), Some(18.7889), 0)
+    );
+    let f = k.fotky_s_polohou(jan).unwrap();
+    assert!(f.len() == 1 && (f[0].lat - 49.435).abs() < 1e-5);
+    assert_eq!(
+        k.odkaz_na_miesto(hrob).unwrap(),
+        "geo:49.435000,18.788900?q=49.435000,18.788900"
+    );
+    // Žilina ostala tam, kde bola, a hrob je pod ňou
+    let m = k.mapa(None).unwrap();
+    let kde = |n: &str| {
+        m.places
+            .iter()
+            .find(|x| x.name == n)
+            .map(|x| (x.lat, x.lon))
+    };
+    assert_eq!(kde("Žilina"), Some((49.22, 18.74)));
+    assert_eq!(kde(hrob), Some((49.435, 18.7889)));
+
+    // spoločný hrob; po premenovaní ostane spoločný
+    k.uloz_hrob(maria, &udaje("Mária", hrob), &novy(hrob), None)
+        .unwrap();
+    assert_eq!(
+        k.karta_s_hrobom(jan).unwrap().hrob.unwrap().spolu,
+        ["Mária Skúšobný"]
+    );
+    let iny = "Žilina, starý cintorín, hrob 12";
+    k.uloz_hrob(maria, &udaje("Mária", iny), &novy(iny), None)
+        .unwrap();
+    let h = k.karta_s_hrobom(jan).unwrap().hrob.unwrap();
+    assert_eq!((h.miesto.as_str(), h.spolu.len()), (iny, 1));
+
+    // späť: premenovanie, Máriin hrob, Jánov hrob aj s fotkou
+    for _ in 0..3 {
+        k.krok(true).unwrap();
+    }
+    let karta = k.karta_s_hrobom(jan).unwrap();
+    assert!(karta.hrob.is_none() && karta.karta.media.is_empty());
+    k.krok(false).unwrap();
+    assert!(k.karta_s_hrobom(jan).unwrap().hrob.is_some());
+    k.zamkni_osobu(peter, true).unwrap();
+    assert!(
+        k.uloz_hrob(peter, &udaje("Peter", hrob), &novy(hrob), None)
+            .is_err()
+    );
+    std::fs::remove_dir_all(p).unwrap();
+}

@@ -1,7 +1,7 @@
 "use strict";
 // Nastavenia zariadenia, otvoreného rodokmeňa a údaje o programe.
 
-const PREDVOLENE = { vzhlad: "system", pismo: "bezne", start: "zoznam", posledny: null, podklad: true };
+const PREDVOLENE = { vzhlad: "system", pismo: "bezne", start: "zoznam", posledny: null, podklad: true, dejiny: true };
 let nastavenia = { ...PREDVOLENE };
 const tmavySystem = matchMedia("(prefers-color-scheme: dark)");
 
@@ -23,6 +23,8 @@ async function zmenNastavenie(zmena) {
 }
 
 const NOVINKY = [
+  "Hrob osoby s polohou zo zariadenia alebo z fotky",
+  "Historické udalosti na časovej osi, s vekom tých, ktorí vtedy žili",
   "Mapa miest z rodokmeňa a otvorenie miesta v navigácii",
   "Menej tlačidiel: pridávanie ikonou + pri nadpise, samostatná ponuka pre osobu a pre rodokmeň",
   "Prehľadnejšie: celá ponuka naraz, vymazanie hľadania jedným ťuknutím, pri viacerých partneroch vidieť, čie dieťa pridávaš",
@@ -82,7 +84,7 @@ async function ukazNastavenia() {
       skupinaPoli("Po spustení",
         prepinac("Ukázať", { zoznam: "Zoznam rodokmeňov", posledny: "Naposledy otvorený" }, nastavenia.start, (start) => zmenNastavenie({ start }))),
       skupinaPoli("Súkromie",
-        p("p", {}, "Z rodokmeňa sa na internet nič neposiela, aplikácia nemá reklamy ani meranie. Mapa sťahuje len obrázky podkladu z OpenStreetMap, server pri tom vidí, ktorú oblasť si pozeráš. Dá sa to vypnúť priamo na mape. Rodokmene a zálohy sú len v tomto zariadení. Von sa dostane iba súbor, ktorý sám uložíš.")),
+        p("p", {}, "Z rodokmeňa sa na internet nič neposiela, aplikácia nemá reklamy ani meranie. Mapa sťahuje len obrázky podkladu z OpenStreetMap, server pri tom vidí, ktorú oblasť si pozeráš. Dá sa to vypnúť priamo na mape. Poloha zariadenia sa zisťuje, len keď pri zapisovaní hrobu zvolíš Som pri hrobe, a ostane v rodokmeni. Rodokmene a zálohy sú len v tomto zariadení. Von sa dostane iba súbor, ktorý sám uložíš.")),
       skupinaPoli("O programe",
         p("p", {}, p("b", {}, `Rodokmeň ${verzia}`)),
         p("p", {}, "Nie je to oficiálna verzia Atavie. Databázu a prevody zabezpečuje jadro programu Atavia 2 (verzia 2.1.26), © Martin „Nethar“ Doležal. Obrazovky pre Android sú nové, od 27. 12. 2026."),
