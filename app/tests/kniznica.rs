@@ -806,3 +806,52 @@ fn gedcom_a_skryti_zijuci() {
     );
     std::fs::remove_dir_all(p).unwrap();
 }
+
+/// Kontrolné čísla skúšobného rodokmeňa z `vzorky/README.md`.
+#[test]
+fn skusobna_rodina() {
+    let p = priecinok("vzorka");
+    let mut k = Kniznica::nova(p.clone()).unwrap();
+    let subor = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../vzorky/Skusobna_rodina.atavia"
+    );
+    k.odloz(&std::fs::read(subor).unwrap()).unwrap();
+    let o = k.preved(None).unwrap();
+    let kto = |m: &str, p: &str| {
+        o.osoby
+            .iter()
+            .find(|x| x.given == m && x.surname == p)
+            .unwrap()
+            .id
+    };
+    assert_eq!(o.uvodna, Some(kto("Tomáš", "Vzorkovský")));
+    let dnes = Ymd {
+        year: 2026,
+        month: 12,
+        day: 27,
+    };
+    let s = k.statistika(dnes).unwrap();
+    assert_eq!((s.people, s.men, s.women, s.living), (26, 12, 14, 14));
+    assert_eq!(
+        (s.generations, s.families, s.marriages, s.places),
+        (6, 10, 8, 13)
+    );
+    let v = k.vyrocia(dnes, 30).unwrap();
+    assert_eq!((v.len(), v.iter().filter(|x| x.round).count()), (6, 6));
+    let podklad = k.podklad().unwrap();
+    assert_eq!(podklad.osoby.iter().filter(|x| x.rodicov == 0).count(), 11);
+    assert_eq!(podklad.osoby.iter().filter(|x| x.neoverene).count(), 1);
+    assert_eq!((podklad.skupiny.len(), podklad.skupiny[0].osob), (1, 3));
+    assert_eq!(k.zamknutych().unwrap(), 1);
+    assert!(k.karta(kto("Jozef", "Vzorkovský")).unwrap().locked);
+    let deti: Vec<_> = k
+        .karta(kto("Ján", "Vzorkovský"))
+        .unwrap()
+        .unions
+        .iter()
+        .map(|z| z.children.len())
+        .collect();
+    assert_eq!(deti, [1, 2]);
+    std::fs::remove_dir_all(p).unwrap();
+}

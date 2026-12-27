@@ -8,6 +8,7 @@ a Ancestry 1 (`.rodz`, `.rodx`, `.rod`). Od verzie 0.2.0 vie aj zapisovať. Nie 
 - `app/`: vlastná vrstva medzi jadrom a obrazovkami
 - `web/`: vlastné obrazovky, názvy udalostí v `popisy.js` sú prevzaté z Atavie
 - `skusky/`: skúška obrazoviek v prehliadači
+- `vzorky/`: skúšobný rodokmeň vymyslenej rodiny s kontrolnými číslami
 - `.github/workflows/apk.yml`: skúšky a zostavenie APK, výsledok je v časti Releases
 
 Pravidlá a rozhodnutia sú v `ZASADY_VYVOJA.md`. Skutočné rodokmene do repozitára nepatria.

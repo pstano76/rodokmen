@@ -1,8 +1,8 @@
 # ZASADY_VYVOJA.md
 
 Projekt: rodinný rodokmeň pre Android na základe programu Atavia 2
-Verzia dokumentu: 0.15 (27.12.2026)
-Stav: 0.7.0 so vzhľadom potvrdená. 0.10.0 s exportom do PDF a GEDCOM a tlačidlami na pridanie príbuzných čaká na skúšku. Synchronizácia ostáva v pláne
+Verzia dokumentu: 0.16 (27.12.2026)
+Stav: 0.7.0 so vzhľadom potvrdená. 0.10.0 s exportom potvrdená. 0.11.0 so skúšobnou rodinou a úpravami rozmiestnenia čaká na skúšku. Synchronizácia ostáva v pláne
 
 ## 1. Rozhodnutia
 
@@ -36,6 +36,9 @@ Stav: 0.7.0 so vzhľadom potvrdená. 0.10.0 s exportom do PDF a GEDCOM a tlačid
 | R26 | 27.12.2026 | Rýchly odchod: šípka na karte ide rovno na zoznam, v ponuke ⋮ je Iný rodokmeň | Želanie vlastníka projektu |
 | R27 | 27.12.2026 | Dieťa, partner, rodič a súrodenec sa pridávajú tlačidlom priamo v ich časti karty | Vlastník projektu nenašiel, kde sa pridávajú deti |
 | R28 | 27.12.2026 | Do PDF ide karta osoby aj strom. Export má prepínač na skrytie údajov žijúcich, predvolene zapnutý | Určil vlastník projektu |
+| R29 | 27.12.2026 | Skúšobný rodokmeň vymyslenej rodiny je súčasťou projektu (`vzorky/`) | Želanie vlastníka projektu, dá sa zdieľať aj skúšať bez skutočných údajov |
+| R30 | 27.12.2026 | Navigácia: Google Maps, Mapy.com a OsmAnd | Používa ich vlastník projektu |
+| R31 | 27.12.2026 | Kópia projektu je aj v počítači vlastníka medzi ostatnými projektmi, v priečinku `Rodokmen`. Hlavný zdroj ostáva GitHub | Želanie vlastníka projektu |
 
 ## 2. Návrhy, ktoré ešte čakajú na schválenie
 
@@ -81,6 +84,10 @@ Stav: 0.7.0 so vzhľadom potvrdená. 0.10.0 s exportom do PDF a GEDCOM a tlačid
 32. Pri skrytí žijúcich ostane v exporte len meno, pohlavie a väzby. Text poznámok a fotky zomrelých sa neskrývajú, okno exportu na to upozorní. Žijúci je ten, kto má v rodokmeni označené, že žije.
 33. PDF kreslí aplikácia v okne knižnicou jsPDF s vlastnými písmami vo `web/pdf` (pripravuje ich `nastroje/pdf.py`). Strom v PDF používa to isté rozmiestnenie ako strom na obrazovke.
 34. GEDCOM vytvára jadro vo verzii 5.5.1. S fotkami vznikne ZIP.
+35. Rozmiestnenie stráži skúška `rozmery` na štyroch veľkostiach obrazovky: cieľ na prst aspoň 44 bodov, kontrast písma aspoň 4,5 : 1, žiadny skrátený názov, nič širšie než obrazovka. Hlavná ponuka musí byť vidieť celá bez posúvania.
+36. Pri viacerých partneroch má tlačidlo na pridanie dieťaťa v názve meno partnera. Pridanie cez ceruzku sa na druhého rodiča vždy opýta.
+37. Nebezpečný úkon (odstránenie osoby) je v ponuke oddelený a farebne odlíšený.
+38. Skúšobná rodina má pevné kontrolné čísla vo `vzorky/README.md`. Keď sa zmení, treba zmeniť aj ich a skúšku.
 
 ### Vzhľad (od 0.7.0)
 
@@ -120,7 +127,7 @@ Stav: 0.7.0 so vzhľadom potvrdená. 0.10.0 s exportom do PDF a GEDCOM a tlačid
 | E5 | Úplné úpravy, väzby, filtre, nastavenia (0.8.0), zámky a karta (0.8.1) | Všetko okrem prameňov sa dá zapísať v mobile. Čaká na skúšku |
 | E6 | Výročia, časová os, štatistiky (0.9.0) | Počty súhlasia s Ataviou na počítači. Čaká na skúšku |
 | E7 | Export do GEDCOM a PDF (0.10.0) | GEDCOM z aplikácie otvorí iný program s rovnakým počtom osôb. Čaká na skúšku |
-| E8 | Mapa miest z rodokmeňa, otvorenie miesta v navigácii | Ťuknutie na miesto otvorí navigáciu na správnom mieste |
+| E8 | Mapa miest z rodokmeňa, otvorenie miesta v navigácii (0.12.0) | Ťuknutie na miesto otvorí navigáciu na správnom mieste |
 | E9 | Pramene a zlúčenie zdvojených osôb | Posledné rozdiely v úpravách oproti počítaču |
 | Plán | Synchronizácia cez Disk Google (časť 9) | Zmeny z telefónu a tabletu sú po dvoch synchronizáciách v oboch |
 
@@ -192,9 +199,13 @@ Aplikácia 0.9.0, overené 27.12.2026: 15 skúšok na vymyslenej rodine a celé 
 
 Aplikácia 0.10.0, overené 27.12.2026: 16 skúšok na vymyslenej rodine a celé ovládanie v Chrome. GEDCOM zo vzorky Karel IV s jednou pridanou žijúcou osobou má 306 osôb, jej dátum narodenia sa pri skrytí do GEDCOM ani PDF nedostal. PDF sa kontroluje čítaním textu späť zo súboru.
 
+Potvrdené vlastníkom projektu 27.12.2026: skúška 0.10.0 sedí.
+
+Aplikácia 0.11.0, overené 27.12.2026: 17 skúšok, z toho jedna na kontrolných číslach skúšobnej rodiny (26 osôb, 14 žijúcich, 6 generácií, 6 výročí za 30 dní). Rozmery premerané na 360 × 740, 412 × 892, 800 × 1280 a 1280 × 800, svetlý aj tmavý vzhľad.
+
 Neoverené:
 - načítanie GEDCOM v inom rodokmeňovom programe,
-- verzie 0.8.0 až 0.10.0 na skutočnom zariadení, najmä väčšie písmo a vzhľad opačný než má zariadenie,
+- verzia 0.11.0 na skutočnom zariadení, najmä väčšie písmo a vzhľad opačný než má zariadenie,
 - prevod stromov uložených v pôvodnom programe,
 - tablety a telefóny s 32-bitovým systémom, prvé APK je len pre 64-bitové,
 - rýchlosť pri rodokmeni s tisíckami osôb.
@@ -205,6 +216,13 @@ Dve kópie vzorky Karel IV: v A pridané dieťa, v B pridané iné dieťa a odst
 - Jadro (`merge_proposal`, `merge_from`) spoznalo 304 z 305 osôb podľa ID a spojilo kópie za 0,1 s (skúšobné zostavenie na počítači).
 - Obe pridané deti ostali, hoci obe mali číslo 306. Fotky sa nezdvojili, chybné odkazy 0.
 - Odstránená osoba sa vrátila. Jadro bez pôvodného stavu nevie, že ju niekto zmazal zámerne.
+
+### Mapa v Atavii pre Windows (zistené zo zdrojového kódu 2.1.26, 27.12.2026)
+
+- Podklad sú dlaždice OpenStreetMap z internetu, predvolene zapnuté, dajú sa vypnúť. Sťahuje sa len obrázok mapy podľa čísla dlaždice, z rodokmeňa nič. Prezreté oblasti sa uchovajú 30 dní a fungujú aj bez internetu.
+- Polohy obcí dopĺňa zoznam obcí ČR a SR v jadre, bez internetu.
+- Špendlík pri mieste otvorí Mapy.com v prehliadači.
+- Pre telefón treba dodržať pravidlá OpenStreetMap: vlastný názov aplikácie v požiadavke, ukladanie stiahnutých častí, žiadne hromadné sťahovanie, uvedený zdroj.
 
 ## 9. Plán synchronizácie (návrh, len telefón a tablet)
 
@@ -226,6 +244,7 @@ Program pre Windows sa synchronizácie nezúčastní (R17). Z počítača a doň
 
 ## 10. História dokumentu
 
+- 0.16 (27.12.2026): rozhodnutia R29 až R31, pravidlá 35 až 38, zistenia o mape v Atavii pre Windows, verzia 0.11.0.
 - 0.15 (27.12.2026): rozhodnutia R27 a R28, pravidlá 32 až 34, verzia 0.10.0.
 - 0.14 (27.12.2026): rozhodnutia R24 až R26, pravidlá 26 a 27 zmenené, 30 a 31 nové, verzia 0.9.0.
 - 0.13 (27.12.2026): rozhodnutia R21 až R23, pravidlá 26 až 29, verzia 0.8.1.

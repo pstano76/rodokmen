@@ -8,4 +8,5 @@ app/gen/
 *.rodx
 *.ged
 *.atavia
+!vzorky/Skusobna_rodina.atavia
 *.ancestry

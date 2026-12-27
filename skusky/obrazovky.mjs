@@ -18,9 +18,9 @@ const [most, vzorka, snimky] = process.argv.slice(2);
 const CSP = JSON.parse(readFileSync(join(WEB, "../app/tauri.conf.json"))).app.security.csp;
 mkdirSync(snimky, { recursive: true });
 
-async function spusti(rozmer) {
+async function spusti(rozmer, subor = vzorka) {
   const tmp = mkdtempSync(join(tmpdir(), "rodokmen-ui-"));
-  const jadro = spawn(most, [join(tmp, "app"), vzorka, join(tmp, "von.atavia")], { stdio: ["pipe", "pipe", "inherit"] });
+  const jadro = spawn(most, [join(tmp, "app"), subor, join(tmp, "von.atavia")], { stdio: ["pipe", "pipe", "inherit"] });
   const cakaju = new Map();
   let n = 0;
   createInterface({ input: jadro.stdout }).on("line", (l) => { const { n, r } = JSON.parse(l); cakaju.get(n)(r); cakaju.delete(n); });
@@ -978,7 +978,7 @@ async function deti() {
   await nadpis(s).waitFor();
   // dieťa ku konkrétnej manželke, bez otázky na druhého rodiča
   const pred = await karta();
-  assert.equal(await s.getByRole("button", { name: "Pridať dieťa" }).count(), pred.unions.length);
+  assert.deepEqual(await s.locator(".pridavanie button", { hasText: "Pridať dieťa" }).allTextContents(), pred.unions.map((z) => `Pridať dieťa (${z.partner.given})`));
   const i = 2;
   const tlacidlo = s.getByRole("button", { name: "Pridať dieťa" }).nth(i);
   await tlacidlo.scrollIntoViewIfNeeded();
@@ -1096,6 +1096,77 @@ async function vystupy() {
   await koniec();
 }
 
+const SKUSOBNA = join(WEB, "../vzorky/Skusobna_rodina.atavia");
+/** Čo je na obrazovke príliš malé na prst (pod 44 bodov), zle čitateľné (kontrast pod 4,5 : 1), skrátené alebo širšie než obrazovka. */
+const MERANIE = () => {
+  const vid = (e) => { const r = e.getBoundingClientRect(); if (r.width < 1 || r.height < 1 || r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) return false;
+    const x = Math.min(innerWidth - 1, Math.max(0, r.left + r.width / 2)), y = Math.min(innerHeight - 1, Math.max(0, r.top + r.height / 2)); const t = document.elementFromPoint(x, y); return t && (e.contains(t) || t.contains(e)) && getComputedStyle(e).visibility !== "hidden"; };
+  const lum = (c) => { const v = c.map((x) => { x /= 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
+  const rgb = (t) => (t.match(/[\d.]+/g) || []).map(Number);
+  const poz = (e) => { for (; e; e = e.parentElement) { const c = rgb(getComputedStyle(e).backgroundColor); if (c.length && (c[3] ?? 1) > .5) return c; } return [255, 255, 255]; };
+  const male = [], kontrast = [], orez = [];
+  for (const e of document.querySelectorAll("button, a, input, select, textarea, summary, label.zaskrtnutie")) {
+    if (!vid(e) || e.disabled) continue;
+    const ciel = e.matches("input[type=radio],input[type=checkbox]") ? e.closest("label") ?? e : e;
+    const r = ciel.getBoundingClientRect();
+    if (r.width < 44 || r.height < 44) male.push(`${(e.getAttribute("aria-label") || e.textContent || e.type).trim().slice(0, 30)} ${Math.round(r.width)}×${Math.round(r.height)}`);
+  }
+  for (const e of document.querySelectorAll("body *")) {
+    const t = [...e.childNodes].filter((n) => n.nodeType === 3 && n.textContent.trim()).map((n) => n.textContent.trim()).join(" ");
+    if (!t || !vid(e)) continue;
+    const c = getComputedStyle(e), f = lum(rgb(c.color)), b = lum(poz(e)); const k = (Math.max(f, b) + .05) / (Math.min(f, b) + .05);
+    const v = parseFloat(c.fontSize);
+    if (k < 4.5 && !(v >= 24 && k >= 3) && !e.closest("[disabled]")) kontrast.push(`${t.slice(0, 25)} ${k.toFixed(1)}`);
+    if (e.scrollWidth > e.clientWidth + 2 && c.overflow !== "visible" && c.textOverflow === "ellipsis") orez.push(t.slice(0, 40));
+  }
+  return { male: [...new Set(male)], kontrast: [...new Set(kontrast)], orez: [...new Set(orez)], preteka: document.documentElement.scrollWidth > innerWidth ? ["stránka"] : [] };
+};
+async function audit(meno, rozmer) {
+  const { s, chyby, koniec } = await spusti(rozmer, SKUSOBNA);
+  const siroky = rozmer.width >= 840;
+  const nalezy = [];
+  const zaber = async (n) => {
+    await s.waitForTimeout(350);
+    await s.screenshot({ path: join(snimky, `rozmery-${meno}-${n}.png`) });
+    const { male, kontrast, orez, preteka } = await s.evaluate(MERANIE);
+    for (const [co, x] of Object.entries({ male, kontrast, orez, preteka })) if (x.length) nalezy.push(`${n} ${co}: ${x.join("; ")}`);
+  };
+  await zaber("01-start");
+  await tuk(s, "Otvoriť súbor"); await nadpis(s).waitFor(); // rodokmeň má úvodnú osobu
+  await zaber("02-karta");
+  if (!siroky) { await tuk(s, "Späť na zoznam"); }
+  await zaber("03-zoznam");
+  await s.locator("#filter").click(); await zaber("04-filter"); await s.keyboard.press("Escape");
+  await s.locator("#ponuka").click(); await zaber("05-ponuka"); await s.keyboard.press("Escape");
+  const otvor = async (m) => { await s.fill("#hladaj", m); await s.locator("#osoby .osoba").first().click(); await s.waitForTimeout(400); };
+  await otvor("vzorkovsky jan"); await zaber("06-jan");
+  await s.locator("#karta").evaluate((e) => e.scrollBy(0, 700)); await zaber("07-jan-nizsie");
+  await s.locator("#karta").evaluate((e) => e.scrollTo(0, 1e6)); await zaber("08-jan-dole");
+  await tuk(s, "Úpravy osoby"); await zaber("09-ukony");
+  await s.locator("#okno").getByRole("button", { name: "Upraviť údaje" }).click(); await zaber("10-formular");
+  await s.locator("#karta").evaluate((e) => e.scrollBy(0, 1100)); await zaber("11-formular-nizsie");
+  await tuk(s, "Zrušiť úpravu"); await s.waitForTimeout(300);
+  await tuk(s, "Pridať dieťa (Mária)"); await zaber("12-dieta"); await tuk(s, "Zrušiť úpravu"); await s.waitForTimeout(300);
+  await tuk(s, "Strom"); await zaber("13-strom"); await s.getByLabel("Potomkovia").click(); await zaber("14-potomkovia"); await tuk(s, "Späť"); await s.waitForTimeout(300);
+  if (!siroky) { await tuk(s, "Zoznam osôb"); await zaber("15-panel"); await s.goBack(); await s.waitForTimeout(300); await tuk(s, "Späť na zoznam"); }
+  await otvor("jozef"); await zaber("16-zamknuta");
+  if (!siroky) await tuk(s, "Späť na zoznam");
+  await s.locator("#prehlady").click(); await zaber("17-vyrocia"); await tuk(s, "Časová os"); await zaber("18-os"); await tuk(s, "Štatistiky"); await zaber("19-stat"); await tuk(s, "Späť"); await s.waitForTimeout(300);
+  await s.locator("#ponuka").click(); await s.locator("#okno").getByRole("button", { name: /^Nastavenia/ }).click(); await zaber("20-nastavenia"); await s.goBack(); await s.waitForTimeout(300);
+  await s.locator("#ponuka").click(); await s.locator("#okno").getByRole("button", { name: /^Iný rodokmeň/ }).click(); await zaber("21-rodokmene");
+  assert.deepEqual(chyby, []);
+  assert.deepEqual(nalezy, []);
+  await koniec();
+}
+async function rozmery() {
+  await audit("telefon", { width: 412, height: 892 });
+  await audit("maly-telefon", { width: 360, height: 740 });
+  await audit("tablet-vyska", { width: 800, height: 1280 });
+  await audit("tablet", { width: 1280, height: 800 });
+}
+
+await rozmery();
+console.log("rozmery v poriadku");
 await deti();
 console.log("deti v poriadku");
 await vystupy();

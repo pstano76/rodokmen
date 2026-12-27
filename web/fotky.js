@@ -22,9 +22,9 @@ function oddielFotiek(k) {
     k.media.length > 0 && p("div", { class: "mriezka" }, k.media.map((m, i) =>
       p("button", { "aria-label": m.title || "Fotka", klik: () => otvorFotku(k, i) },
         jeObrazok(m) ? p("img", { src: obrazok(m.id), alt: "", loading: "lazy" }) : m.title || "Súbor"))),
-    !k.locked && p("div", { class: "akcie" }, galeria, fotoaparat,
-      p("button", { class: "tlacidlo", klik: () => galeria.click() }, "+ Z galérie"),
-      p("button", { class: "tlacidlo", klik: () => fotoaparat.click() }, "+ Odfotiť")));
+    !k.locked && p("div", { class: "pridavanie" }, galeria, fotoaparat,
+      p("button", { class: "tlacidlo", klik: () => galeria.click() }, ikona("pridaj"), "Z galérie"),
+      p("button", { class: "tlacidlo", klik: () => fotoaparat.click() }, ikona("foto"), "Odfotiť")));
 }
 
 // ── pridávanie ─────────────────────────────────────────────────────────────

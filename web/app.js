@@ -62,10 +62,10 @@ function vyberMoznost(nadpis, moznosti) {
     const d = $("okno");
     let vybrane = null;
     d.replaceChildren(p("div", { class: "hlava-okna" }, p("h2", {}, nadpis),
-      p("button", { class: "ikona", "aria-label": "Zrušiť", klik: () => d.close() }, ikona("zavri"))), p("div", { class: "moznosti" },
+      p("button", { class: "ikona", "aria-label": "Zrušiť", klik: () => d.close() }, ikona("zavri"))), p("div", { class: `moznosti ${moznosti.length > 6 ? "husto" : ""}` },
       moznosti.map((m, i) => {
-        const { text, popis, vypnute, ikona: znak } = typeof m === "string" ? { text: m } : m;
-        return p("button", { class: "tlacidlo", disabled: !!vypnute, klik: () => { vybrane = i; d.close(); } },
+        const { text, popis, vypnute, ikona: znak, trieda = "" } = typeof m === "string" ? { text: m } : m;
+        return p("button", { class: `tlacidlo ${trieda}`, disabled: !!vypnute, klik: () => { vybrane = i; d.close(); } },
           znak && ikona(znak), p("span", {}, text, popis && p("small", {}, popis)));
       })));
     d.addEventListener("close", () => hotovo(vybrane), { once: true });
@@ -307,6 +307,7 @@ async function hladaj(ostan) {
     await nacitajPodklad().catch(ohlas);
     if (moje !== hladanie) return;
   }
+  $("vymaz").hidden = !$("hladaj").value;
   const slova = bezDiakritiky($("hladaj").value).split(/\s+/).filter(Boolean);
   ukazane = osoby.filter((o) => slova.every((s) => o.kluc.includes(s)) && prejdeFiltrom(o, filter));
   nakresliFilter();
@@ -535,7 +536,7 @@ async function ukony(k) {
     maVazby && ["vazby", "Rodinné väzby", "Druh rodičovstva, odpojenie príbuzného", () => vazby(k)],
     osoby.length > 1 && ["kos", "Odstrániť osobu", null, () => zmazOsobu(k)],
   ].filter(Boolean);
-  const v = await vyberMoznost(k.person.name || "Bez mena", moznosti.map(([znak, text, popis]) => ({ ikona: znak, text, popis })));
+  const v = await vyberMoznost(k.person.name || "Bez mena", moznosti.map(([znak, text, popis]) => ({ ikona: znak, text, popis, trieda: znak === "kos" ? "odstranit" : "" })));
   if (v !== null) await moznosti[v][3]();
 }
 
@@ -621,7 +622,10 @@ function obsahKarty(k) {
       z.partner ? pribuzny(z.partner) : p("p", { class: "udaj tlmeny" }, "Partner nie je zapísaný"),
       zoznamUdajov(z.events.map(udalost)),
       skupina("Deti", z.children, "syn", "dcéra"),
-      pridavanie(k, ["Pridať dieťa", () => pridajPribuzneho(k, "dieta", z)], z === k.unions.at(-1) && ["Pridať partnera", () => pridajPribuzneho(k, "partner")])),
+      pridavanie(k, [
+        // pri viacerých partneroch musí byť z tlačidla jasné, čie dieťa to bude
+        k.unions.length > 1 && z.partner?.given ? `Pridať dieťa (${z.partner.given})` : "Pridať dieťa",
+        () => pridajPribuzneho(k, "dieta", z)], z === k.unions.at(-1) && ["Pridať partnera", () => pridajPribuzneho(k, "partner")])),
     k, () => upravZvazok(k, z), "Upraviť vzťah a sobáš")),
     !k.unions.length && !k.locked && cast("Partneri a deti", oddiel("Partneri a deti",
       pridavanie(k, ["Pridať dieťa", () => pridajPribuzneho(k, "dieta")], ["Pridať partnera", () => pridajPribuzneho(k, "partner")])), k),
@@ -683,8 +687,8 @@ async function ponuka() {
     o && kartaOsoby?.person.id === o.id && kartaOsoby.locked && [{ ikona: "odomkni", text: "Odomknúť osobu", popis: o.meno }, () => zmenKartu("zamkni_osobu", { id: o.id, zamknuta: false })],
     [{ ikona: "otvor", text: "Iný rodokmeň", popis: "Rovno na zoznam rodokmeňov" }, () => history.go(-history.state.hlbka)],
     [{ ikona: "prehlady", text: "Prehľady", popis: "Výročia, časová os, štatistiky" }, () => otvorPrehlad()],
-    [{ ikona: "vrat", text: "Krok späť", popis: historia.undo ?? "Nie je čo vrátiť", vypnute: !historia.undo }, () => krok(true)],
-    [{ ikona: "znova", text: "Znova", popis: historia.redo ?? "Nie je čo zopakovať", vypnute: !historia.redo }, () => krok(false)],
+    [{ ikona: "vrat", text: "Krok späť", popis: historia.undo ?? "Zatiaľ nič", vypnute: !historia.undo, trieda: "pol" }, () => krok(true)],
+    [{ ikona: "znova", text: "Znova", popis: historia.redo ?? "Zatiaľ nič", vypnute: !historia.redo, trieda: "pol" }, () => krok(false)],
     o && (o.id === uvodnaOsoba
       ? [{ ikona: "domov", text: "Zrušiť úvodnú osobu", popis: "Rodokmeň sa bude otvárať na zozname" }, () => nastavUvodnu(null)]
       : [{ ikona: "domov", text: "Nastaviť ako úvodnú osobu", popis: o.meno }, () => nastavUvodnu(o.id)]),
@@ -739,6 +743,7 @@ async function zalohy() {
 
 // ── ovládanie ──────────────────────────────────────────────────────────────
 $("hladaj").addEventListener("input", hladaj);
+$("vymaz").addEventListener("click", () => { $("hladaj").value = ""; hladaj(); $("hladaj").focus(); });
 $("osoby").addEventListener("scroll", () => {
   const z = $("osoby");
   if (vykreslene < ukazane.length && z.scrollTop + z.clientHeight > z.scrollHeight - 800) dokresli();

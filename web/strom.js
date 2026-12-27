@@ -204,9 +204,8 @@ async function ukazStrom(id, smer) {
       p("button", { class: "ikona", "aria-label": "Uložiť strom do PDF", title: "Uložiť strom do PDF", klik: () => exportStromu(id, smer) }, ikona("pdf"))),
     plocha,
     p("div", { class: "spodok" },
-      p("span", {}, predkovia
-        ? jeKam ? "Ťukni na predka a presunieš sa naňho. Osoba dole otvorí svoju kartu." : "Rodičia nie sú zapísaní. Ťuknutím na osobu otvoríš jej kartu."
-        : jeKam ? "Ťukni na kohokoľvek a presunieš sa naňho. Osoba hore otvorí svoju kartu." : "Partneri ani deti nie sú zapísaní. Ťuknutím na osobu otvoríš jej kartu."),
+      p("span", {}, jeKam ? "Ťukni na osobu. Orámovaná otvorí kartu."
+        : predkovia ? "Rodičia nie sú zapísaní." : "Partneri ani deti nie sú zapísaní."),
       p("button", { class: "ikona", "aria-label": "Menej generácií", disabled: n <= 1, klik: () => pocet(-1) }, ikona("uber")),
       p("span", {}, tvar(n + 1, "generácia", "generácie", "generácií")),
       p("button", { class: "ikona", "aria-label": "Viac generácií", disabled: n >= 5, klik: () => pocet(1) }, ikona("pridaj"))));

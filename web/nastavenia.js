@@ -23,6 +23,7 @@ async function zmenNastavenie(zmena) {
 }
 
 const NOVINKY = [
+  "Prehľadnejšie: celá ponuka naraz, vymazanie hľadania jedným ťuknutím, pri viacerých partneroch vidieť, čie dieťa pridávaš",
   "Tlačidlá na pridanie dieťaťa, partnera, rodiča a súrodenca priamo na karte",
   "Export: GEDCOM pre iné programy, karta osoby a strom do PDF",
   "Prehľady: výročia, časová os, štatistiky",
@@ -71,10 +72,8 @@ async function ukazNastavenia() {
           zamknutych > 0 && p("button", { class: "tlacidlo", type: "button", klik: () => zmenStrom("zamkni_vsetky", { zamknut: false }, "Všetky osoby sú odomknuté") }, ikona("odomkni"), "Odomknúť všetky")),
         p("h3", {}, "Vlastné údaje"),
         p("p", { class: "tlmeny" }, "Pomenuj si až päť údajov, ktoré chceš viesť pri osobách, napríklad Prezývka domu."),
-        vlastne.map((nazov, i) => riadokNastavenia(`Údaj ${i + 1}`, nazov || "Nepomenovaný", "Zmeniť", async () => {
-          const novy = await okno({ nadpis: `Vlastný údaj ${i + 1}`, pole: "Názov", hodnota: nazov, ano: "Uložiť", nie: "Zrušiť" });
-          if (novy !== null && novy.trim() !== nazov) await zmenStrom("pomenuj_udaj", { cislo: i + 1, nazov: novy }, `Údaj ${i + 1} je zmenený`);
-        }))),
+        vlastne.map((nazov, i) => nazov && riadokNastavenia(`Údaj ${i + 1}`, nazov, "Zmeniť", () => pomenujUdaj(i, nazov))),
+        vlastne.includes("") && p("button", { class: "tlacidlo", type: "button", klik: () => pomenujUdaj(vlastne.indexOf(""), "") }, ikona("pridaj"), "Pridať vlastný údaj")),
       skupinaPoli("Vzhľad",
         prepinac("Farby", { system: "Podľa zariadenia", svetly: "Svetlé", tmavy: "Tmavé" }, nastavenia.vzhlad, (vzhlad) => zmenNastavenie({ vzhlad })),
         prepinac("Veľkosť písma", { bezne: "Bežná", vacsie: "Väčšia", najvacsie: "Najväčšia" }, nastavenia.pismo, (pismo) => zmenNastavenie({ pismo }))),
@@ -90,6 +89,11 @@ async function ukazNastavenia() {
         p("h3", {}, "Čo je nové"), p("ul", {}, NOVINKY.map((x) => p("li", {}, x))),
         p("button", { class: "tlacidlo", klik: licencie }, "Zobraziť licencie"))));
   $("nastavenia").hidden = false;
+}
+
+async function pomenujUdaj(i, nazov) {
+  const novy = await okno({ nadpis: nazov ? `Vlastný údaj ${i + 1}` : "Nový vlastný údaj", pole: "Názov", hodnota: nazov, ano: "Uložiť", nie: "Zrušiť" });
+  if (novy !== null && novy.trim() !== nazov) await zmenStrom("pomenuj_udaj", { cislo: i + 1, nazov: novy }, novy.trim() ? "Vlastný údaj je uložený" : "Vlastný údaj je zrušený");
 }
 
 const riadokNastavenia = (nazov, hodnota, akcia, klik) => p("div", { class: "nastavenie" },

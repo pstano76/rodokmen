@@ -59,8 +59,12 @@ button { cursor: pointer; }
 .zoznam header { padding: calc(6px + var(--hore)) calc(16px + var(--vpravo)) 8px calc(16px + var(--vlavo)); border-bottom: 1px solid var(--ciara); background: var(--list); }
 .lista { display: flex; align-items: center; gap: 4px; margin-left: -12px; }
 .lista h1 { font-size: 23px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hladanie { display: flex; gap: 4px; margin: 4px -8px 8px 0; }
-#hladaj { flex: 1; min-width: 0; height: 48px; padding: 0 14px; border: 1px solid var(--ciara); border-radius: 3px; background: var(--papier); }
+/* dlhý názov radšej na dva riadky než s bodkami */
+#nazov, .s-formularom .karta .lista h1 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; font-size: 19px; line-height: 1.15; }
+.hladanie { position: relative; display: flex; gap: 4px; margin: 4px -8px 8px 0; }
+#hladaj::-webkit-search-cancel-button { display: none; }
+#vymaz { position: absolute; right: 52px; }
+#hladaj { flex: 1; min-width: 0; height: 48px; padding: 0 48px 0 14px; border: 1px solid var(--ciara); border-radius: 3px; background: var(--papier); }
 .telo { position: relative; flex: 1; min-height: 0; display: flex; }
 .abeceda { display: flex; flex-direction: column; justify-content: space-evenly; width: calc(30px + var(--vpravo)); padding: 6px var(--vpravo) calc(6px + var(--dole)) 0; touch-action: none; user-select: none; -webkit-user-select: none; color: var(--tlmeny); font-size: 14px; font-weight: 700; line-height: 1; text-align: center; }
 .osoby { position: relative; flex: 1; min-width: 0; overflow-y: auto; padding-bottom: var(--dole); overscroll-behavior: contain; }
@@ -129,12 +133,20 @@ dialog .chyba { color: #b3261e; margin-top: 8px; }
 :root[data-tema="tmava"] .nebezpecne { color: #ffb4ab; }
 .moznosti { display: grid; gap: 10px; margin-top: 14px; max-height: 65vh; overflow-y: auto; }
 .moznosti .tlacidlo { text-align: left; border-color: var(--ciara); }
+/* dlhá ponuka má byť vidieť celá bez posúvania */
+.moznosti.husto { grid-template-columns: 1fr 1fr; gap: 0; max-height: calc(100dvh - 140px); }
+.moznosti.husto .tlacidlo { grid-column: 1 / -1; min-height: 54px; padding: 5px 6px; border: 0; border-top: 1px solid var(--ciara); border-radius: 0; line-height: 1.25; }
+.moznosti.husto .pol { grid-column: auto; min-width: 0; }
+.moznosti.husto .pol span { min-width: 0; }
+.moznosti.husto .pol small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.moznosti.husto small { font-size: 15px; }
+.moznosti .odstranit { margin-top: 14px; border-color: var(--hlavna); color: var(--hlavna); }
 .moznosti small { display: block; font-weight: 400; color: var(--tlmeny); }
 .tlacidlo:disabled { opacity: .55; }
 
 .karta .lista .tlacidlo { flex: none; padding: 8px 18px; }
 .s-formularom .karta > .lista { display: flex; }
-.s-formularom .karta .lista h1 { flex: 1; font-size: 18px; }
+.s-formularom .karta .lista h1 { flex: 1; }
 .policka { padding: 0 16px 16px; }
 .policka::before { margin: 0; }
 .policka h2 { padding: 12px 0 0; }
@@ -196,6 +208,7 @@ form.obsah { padding-top: 10px; }
 .predok.partner { background: var(--papier); }
 .strom-obrazovka .prepinac { flex: 1; max-width: 420px; margin: 0; }
 .strom-obrazovka .prepinac legend { display: none; }
+.strom-obrazovka .lista > .ikona:last-child { margin-left: auto; }
 .predok { position: absolute; display: flex; flex-direction: column; align-items: center; padding: 7px 2px 4px; overflow: hidden; border: 1px solid var(--ciara); border-top: 4px solid var(--iny); border-radius: 3px; background: var(--list); text-align: center; line-height: 1.2; }
 .predok.muz { border-top-color: var(--muz); }
 .predok.zena { border-top-color: var(--zena); }
@@ -284,7 +297,7 @@ dialog form > .tlmeny { margin-top: 12px; }
 .vyrocie.dnes { margin: 0 -10px; padding: 12px 10px; background: var(--jemna); }
 .vyrocie p { overflow-wrap: anywhere; }
 .okruhle { color: var(--hlavna); font-weight: 700; }
-.meno-odkaz { display: inline; padding: 6px 0; border: 0; background: none; font: 600 19px/1.3 var(--mena); text-align: left; text-decoration: underline; text-decoration-color: var(--ciara); text-underline-offset: 4px; }
+.meno-odkaz { display: inline-block; min-height: 44px; padding: 10px 0 8px; border: 0; background: none; font: 600 19px/1.3 var(--mena); text-align: left; text-decoration: underline; text-decoration-color: var(--ciara); text-underline-offset: 4px; }
 .udaj .meno-odkaz { font-size: 18px; }
 
 .telo-prehladu > .os-ovladanie { padding-bottom: 6px; }

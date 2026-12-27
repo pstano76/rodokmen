@@ -336,7 +336,7 @@ async function pridajPribuzneho(k, druh, keZvazku) {
     }
   } else {
     let zvazok = keZvazku ?? k.unions[0] ?? null;
-    if (!keZvazku && k.unions.length > 1) {
+    if (!keZvazku && k.unions.length) {
       const v = await vyberMoznost("Kto je druhý rodič?", [
         ...k.unions.map((z) => z.partner?.name || "Partner nie je zapísaný"), "Niekto iný, doplním neskôr"]);
       if (v === null) return;
