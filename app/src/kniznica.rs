@@ -10,7 +10,7 @@ use atavia_core::legacy::LegacyError;
 use atavia_core::media::{MediaEdit, MediaItem, NewMedia, PortraitChange};
 use atavia_core::safety::{BackupInfo, Backups};
 use atavia_core::{
-    EventData, HistoryState, ImportError, PersonCard, PersonData, PersonSummary, Relative,
+    EventData, HistoryState, ImportError, PersonCard, PersonData, PersonRef, PersonSummary, Relative,
     RelativeSource, Store, StoreError, UnionKind,
 };
 use serde::{Deserialize, Serialize};
@@ -94,6 +94,18 @@ pub struct NovaFotka {
     pub druh: String,
     pub nazov: String,
     pub rok: String,
+}
+
+/// Osoba v strome predkov aj s rodičmi nad ňou.
+#[derive(Debug, Serialize)]
+pub struct Predok {
+    pub osoba: PersonRef,
+    /// Vzťah k dieťaťu pod ňou, ak nie je vlastným rodičom (`adopted`, `step`, `foster`).
+    pub vztah: Option<String>,
+    pub otec: Option<Box<Predok>>,
+    pub matka: Option<Box<Predok>>,
+    /// Nad osobou sú ďalší predkovia, ktorí sa už nezobrazujú.
+    pub dalsi: bool,
 }
 
 /// Čím sa novší súbor líši od rodokmeňa, ktorý má nahradiť.
@@ -334,6 +346,36 @@ impl Kniznica {
         self.store()?
             .person_card(id)?
             .ok_or_else(|| Chyba::Ina("Osoba sa v rodokmeni nenašla.".into()))
+    }
+
+    /// Strom predkov: osoba a najviac `generacii` generácií nad ňou.
+    pub fn predkovia(&self, id: i64, generacii: u8) -> Result<Predok, Chyba> {
+        let k = self.karta(id)?;
+        // kreslí sa vlastná rodina, inak prvá zapísaná (adoptívna, pestúnska)
+        let rodina = k
+            .parents
+            .iter()
+            .find(|r| r.relation == "birth")
+            .or(k.parents.first());
+        let (otec, matka) = rodina.map_or((None, None), |r| (r.father.as_ref(), r.mother.as_ref()));
+        let mut predok = Predok {
+            osoba: k.person.clone(),
+            vztah: None,
+            otec: None,
+            matka: None,
+            dalsi: generacii == 0 && (otec.is_some() || matka.is_some()),
+        };
+        if let (Some(r), true) = (rodina, generacii > 0) {
+            let nad = |o: Option<&PersonRef>, vztah: &str| -> Result<Option<Box<Predok>>, Chyba> {
+                let Some(o) = o else { return Ok(None) };
+                let mut p = self.predkovia(o.id, generacii - 1)?;
+                p.vztah = (vztah != "birth").then(|| vztah.to_string());
+                Ok(Some(Box::new(p)))
+            };
+            predok.otec = nad(otec, &r.father_relation)?;
+            predok.matka = nad(matka, &r.mother_relation)?;
+        }
+        Ok(predok)
     }
 
     /// Obrázok otvoreného rodokmeňa: typ súboru a obsah.

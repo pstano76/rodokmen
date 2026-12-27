@@ -1,8 +1,8 @@
 # ZASADY_VYVOJA.md
 
 Projekt: rodinný rodokmeň pre Android na základe programu Atavia 2
-Verzia dokumentu: 0.8 (27.12.2026)
-Stav: 0.3.0 overená na telefóne, tablete aj v prenose s počítačom. 0.4.0 s fotkami čaká na skúšku
+Verzia dokumentu: 0.9 (27.12.2026)
+Stav: 0.4.0 s fotkami overená. 0.5.0 so stromom predkov čaká na skúšku
 
 ## 1. Rozhodnutia
 
@@ -20,6 +20,7 @@ Stav: 0.3.0 overená na telefóne, tablete aj v prenose s počítačom. 0.4.0 s 
 | R10 | 27.12.2026 | Pridať mazanie osoby a nahradenie rodokmeňa novším súborom (verzia 0.3.0) | Schválil vlastník projektu |
 | R11 | 27.12.2026 | Fotky: prezeranie, pridanie z galérie a odfotením, portrét (verzia 0.4.0) | Schválil vlastník projektu |
 | R12 | 27.12.2026 | Fotky sa pri pridaní zmenšia na najviac 2 500 bodov na dlhšej strane | Schválil vlastník projektu |
+| R13 | 27.12.2026 | Strom na dotyk: najprv predkovia (verzia 0.5.0), potomkovia neskôr | Schválil vlastník projektu |
 
 ## 2. Návrhy, ktoré ešte čakajú na schválenie
 
@@ -47,6 +48,7 @@ Stav: 0.3.0 overená na telefóne, tablete aj v prenose s počítačom. 0.4.0 s 
 14. Väčšia fotka sa uloží ako JPG s kvalitou 88 %, menšie JPG a PNG ostanú bez zmeny. Zmenšením sa stratia údaje zo snímky vrátane polohy GPS, malé fotky si ich nechajú.
 15. Snímok z tlačidla Odfotiť nejde do galérie. Android ho odloží v priečinku aplikácie a tá ho pri ďalšom spustení zmaže. Kto chce plný originál, odfotí bežným fotoaparátom a pridá z galérie.
 16. Portrét je samostatný výrez v pomere 3 : 4. Zmazanie fotky ho nezruší.
+17. Strom predkov kreslí vlastnú rodinu osoby, a ak nie je zapísaná, prvú inú (adoptívnu, nevlastnú, pestúnsku). Taký rodič je označený. Predok, ktorý je v rode viackrát, je v strome viackrát.
 
 ### Podpis
 
@@ -71,8 +73,8 @@ Stav: 0.3.0 overená na telefóne, tablete aj v prenose s počítačom. 0.4.0 s 
 | E0 | Overenie prevodu a zápisu na vzorkách | Splnené 27.12.2026 |
 | E1 | Prvé APK: otvorí súbor, zoznam a hľadanie osôb, karta osoby | Karel IV: 305 osôb, Antika: 203 osôb priamo na telefóne. Splnené 27.12.2026 |
 | E2 | Zápis: úprava osoby, pridanie rodiča, partnera, dieťaťa, Späť, súbor pre počítač | Zmena z mobilu je viditeľná v počítači a naopak. Splnené 27.12.2026 |
-| E3 | Fotky a fotenie dokumentov | Fotka z mobilu je pri osobe aj v počítači. Vydané, chýba skúška na zariadeniach |
-| E4 | Strom na dotyk | Prechod medzi príbuznými ťuknutím |
+| E3 | Fotky a fotenie dokumentov | Splnené 27.12.2026 |
+| E4 | Strom na dotyk | Prechod medzi príbuznými ťuknutím. Predkovia vydaní, chýba skúška. Potomkovia ešte nie |
 
 ## 6. Kontrolné čísla
 
@@ -120,14 +122,19 @@ Overené 27.12.2026 (vlastník projektu): verzia 0.3.0 vrátane aktualizácie be
 
 Aplikácia 0.4.0, overené 27.12.2026: 9 skúšok na vymyslenej rodine a ovládanie fotiek v Chrome vrátane priblíženia dvoma prstami, zmenšenia 3 000 × 4 000 na 1 875 × 2 500 a výrezu portrétu.
 
+Overené 27.12.2026 (vlastník projektu): verzia 0.4.0 vrátane galérie, fotoaparátu, portrétu a čitateľnosti drobného textu po zmenšení.
+
+Aplikácia 0.5.0, overené 27.12.2026: 10 skúšok na vymyslenej rodine a ovládanie stromu v Chrome. Karel IV má v 3 generáciách 7 osôb a v 5 generáciách 18 osôb, zhodne s pôvodným súborom.
+
 Neoverené:
-- galéria a fotoaparát na Androide, čitateľnosť matriky po zmenšení,
+- strom na skutočnom zariadení,
 - skutočná rodinná databáza a uložené zobrazenia stromov,
 - tablety a telefóny s 32-bitovým systémom, prvé APK je len pre 64-bitové,
 - rýchlosť na telefóne.
 
 ## 8. História dokumentu
 
+- 0.9 (27.12.2026): rozhodnutie R13, pravidlo 17, verzia 0.5.0.
 - 0.8 (27.12.2026): rozhodnutia R11 a R12, pravidlá 14 až 16, verzia 0.4.0.
 - 0.7 (27.12.2026): rozhodnutie R10, pravidlá 12 a 13, verzia 0.3.0.
 - 0.6 (27.12.2026): vydaná verzia 0.2.0 s trvalým podpisom, commit 8b904e0.

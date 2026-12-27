@@ -296,3 +296,25 @@ fn fotky_a_portret() {
     assert!(k.karta(peter).unwrap().media.is_empty());
     std::fs::remove_dir_all(p).unwrap();
 }
+
+#[test]
+fn strom_predkov() {
+    let p = priecinok("strom");
+    let mut k = Kniznica::nova(p.clone()).unwrap();
+    k.odloz(&rodz(None)).unwrap();
+    let o = k.preved(None).unwrap();
+    let id = |m: &str| o.osoby.iter().find(|x| x.given == m).unwrap().id;
+    let (jan, peter) = (id("Ján"), id("Peter"));
+    k.pridaj_pribuzneho(jan, Relative::Parent, &nova("Dedo", Sex::Male), false).unwrap();
+    let s = k.predkovia(peter, 1).unwrap();
+    let otec = s.otec.as_ref().unwrap();
+    assert_eq!(otec.osoba.name, "Ján Skúšobný");
+    assert!(otec.dalsi && otec.otec.is_none(), "vyššie sú ďalší, ale nekreslia sa");
+    assert!(!s.dalsi && !s.matka.as_ref().unwrap().dalsi);
+    let s = k.predkovia(peter, 2).unwrap();
+    let otec = s.otec.unwrap();
+    assert!(!otec.dalsi);
+    assert_eq!(otec.otec.unwrap().osoba.given, "Dedo");
+    assert!(k.predkovia(999, 2).is_err());
+    std::fs::remove_dir_all(p).unwrap();
+}

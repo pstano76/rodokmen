@@ -117,26 +117,40 @@ async function pridajFotky(k, subory) {
   formular.zmeneny = true; // vybraté fotky sú tiež rozpísaná práca
 }
 
-// ── plocha s fotkou: posun, priblíženie dvoma prstami a dvojťuknutím ───────
-/** `ramik`: fotka musí vždy vyplniť rámik (výrez), inak sa vmestí do plochy. */
-function plochaFotky(plocha, img, { ramik = null, potiahnute = null } = {}) {
+// ── plocha: posun, priblíženie dvoma prstami a dvojťuknutím ────────────────
+/** Fotka v ploche. */
+const plochaFotky = (plocha, img, volby) => plocha2D(plocha, img, img.naturalWidth, img.naturalHeight, volby);
+
+/**
+ * Posúvateľný obsah `prvok` s rozmermi `sirka` × `vyska`.
+ * `ramik`: obsah musí vždy vyplniť rámik (výrez), inak sa vmestí do plochy.
+ * `tuknute(x, y)`: ťuknutie; dvojťuknutie potom nepribližuje.
+ * `zaciatok`: `{ x, y, mierka }`, bod obsahu, ktorý má byť na začiatku dole uprostred, a najmenšia čitateľná mierka.
+ */
+function plocha2D(plocha, prvok, sirka, vyska, { ramik = null, potiahnute = null, tuknute = null, zaciatok: vychodzi = null } = {}) {
   const prsty = new Map();
   let s = 1, x = 0, y = 0, zaklad = 1, start = null, tuk = 0;
   const oblast = () => ramik ? ramik() : { x: 0, y: 0, w: plocha.clientWidth, h: plocha.clientHeight };
   const kresli = () => {
     const o = oblast();
-    const [w, h] = [img.naturalWidth * s, img.naturalHeight * s];
+    const [w, h] = [sirka * s, vyska * s];
     const drz = (p0, velkost, od, miesto) => velkost <= miesto + 0.5 ? od + (miesto - velkost) / 2 : Math.min(od, Math.max(od + miesto - velkost, p0));
     x = drz(x, w, o.x, o.w);
     y = drz(y, h, o.y, o.h);
-    img.style.transform = `translate(${x}px, ${y}px) scale(${s})`;
+    prvok.style.transform = `translate(${x}px, ${y}px) scale(${s})`;
   };
   const odznova = () => {
     const o = oblast();
-    const pomery = [o.w / img.naturalWidth, o.h / img.naturalHeight];
+    const pomery = [o.w / sirka, o.h / vyska];
     s = zaklad = ramik ? Math.max(...pomery) : Math.min(...pomery);
-    x = o.x + (o.w - img.naturalWidth * s) / 2;
-    y = o.y + (o.h - img.naturalHeight * s) / 2;
+    x = o.x + (o.w - sirka * s) / 2;
+    y = o.y + (o.h - vyska * s) / 2;
+    if (vychodzi) {
+      zaklad = Math.min(zaklad, vychodzi.najviac);
+      s = Math.max(zaklad, vychodzi.mierka);
+      x = o.x + o.w / 2 - vychodzi.x * s;
+      y = o.y + o.h - vychodzi.y * s;
+    }
     kresli();
   };
   const priblizNa = (nove, px, py) => {
@@ -176,8 +190,9 @@ function plochaFotky(plocha, img, { ramik = null, potiahnute = null } = {}) {
     const m = miesto(e);
     if (zaciatok && !prsty.size && e.type === "pointerup") {
       const [dx, dy] = [m.x - zaciatok.x, m.y - zaciatok.y];
-      if (Math.hypot(dx, dy) < 10 && e.timeStamp - zaciatok.cas < 300) {
-        if (e.timeStamp - tuk < 350) {
+      if (Math.hypot(dx, dy) < 10 && e.timeStamp - zaciatok.cas < (tuknute ? 600 : 300)) {
+        if (tuknute) tuknute(e.clientX, e.clientY);
+        else if (e.timeStamp - tuk < 350) {
           priblizNa(s > zaklad * 1.05 ? zaklad : Math.max(zaklad * 2.5, 1), m.x, m.y);
           tuk = 0;
         } else tuk = e.timeStamp;
@@ -188,7 +203,7 @@ function plochaFotky(plocha, img, { ramik = null, potiahnute = null } = {}) {
   plocha.addEventListener("pointerup", koniec);
   plocha.addEventListener("pointercancel", koniec);
   plocha.addEventListener("wheel", (e) => { e.preventDefault(); const m = miesto(e); priblizNa(s * (e.deltaY < 0 ? 1.2 : 1 / 1.2), m.x, m.y); }, { passive: false });
-  new ResizeObserver(() => { if (img.isConnected && img.naturalWidth) odznova(); }).observe(plocha);
+  new ResizeObserver(() => { if (prvok.isConnected) odznova(); }).observe(plocha);
   odznova();
   return { /** Časť fotky v rámiku, v bodoch fotky. */ vyrez: () => { const o = oblast(); return { x: (o.x - x) / s, y: (o.y - y) / s, w: o.w / s, h: o.h / s }; } };
 }

@@ -353,6 +353,83 @@ async function fotky() {
   await koniec();
 }
 
+async function strom() {
+  const { s, volaj, chyby, koniec } = await spusti({ width: 412, height: 892 });
+  const foto = (m) => s.screenshot({ path: join(snimky, `strom-${m}.png`) });
+  const boxy = s.locator(".predok");
+  const hlavny = () => s.locator(".predok[data-hlavny] b").textContent();
+  const vlavo = () => s.evaluate(() => [...document.querySelectorAll(".predok")].filter((e) => { const r = e.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight; }).length);
+  await tuk(s, "Otvoriť súbor");
+  await s.fill("#hladaj", "karel 1316");
+  await s.locator("#osoby .osoba").first().click();
+  await tuk(s, "Strom");
+  await text(s, "3 generácie");
+  assert.equal(await boxy.count(), 7);
+  assert.equal(await vlavo(), 0, "tri generácie sa zmestia na telefón");
+  await s.waitForTimeout(400);
+  await foto("tri");
+  // otec vľavo, matka vpravo, spolu nad dieťaťom
+  const poloha = async (m) => s.locator(".predok", { hasText: m }).first().boundingBox();
+  const [ja, otec, matka] = [await poloha("Karel IV."), await poloha("Jan Lucembursk"), await poloha("Eliška")];
+  assert.ok(otec.x < ja.x && ja.x < matka.x && otec.y < ja.y);
+  // ťuknutie na otca, potom gesto Späť
+  await s.locator(".predok", { hasText: "Jan Lucembursk" }).first().click();
+  await s.waitForFunction(() => document.querySelector(".predok[data-hlavny] b")?.textContent === "Jan Lucemburský");
+  await s.goBack();
+  await s.waitForFunction(() => document.querySelector(".predok[data-hlavny] b")?.textContent === "Karel IV. Lucemburský");
+  // viac generácií: sedí počet s jadrom, dá sa oddialiť na celý strom
+  await tuk(s, "Viac generácií");
+  await tuk(s, "Viac generácií");
+  await text(s, "5 generácií");
+  const spocitaj = (o) => (o ? 1 + spocitaj(o.otec) + spocitaj(o.matka) : 0);
+  const { ok } = await volaj("predkovia", { id: 161, generacii: 4 });
+  await s.waitForFunction((n) => document.querySelectorAll(".predok").length === n, spocitaj(ok));
+  console.log("  predkov Karla v 5 generáciách:", spocitaj(ok));
+  assert.ok(await vlavo() > 0);
+  const kde = await poloha("Karel IV.");
+  assert.ok(kde.x > 0 && kde.x + kde.width < 412, "osoba je po otvorení vidieť");
+  await s.waitForTimeout(400);
+  await foto("pat");
+  await s.mouse.move(206, 500);
+  for (let i = 0; i < 12; i++) await s.mouse.wheel(0, 200);
+  assert.equal(await vlavo(), 0, "oddialený strom je celý");
+  await foto("oddialeny");
+  // potiahnutie nie je ťuknutie
+  await s.mouse.move(206, 300); await s.mouse.down(); await s.mouse.move(120, 320); await s.mouse.up();
+  assert.equal(await hlavny(), "Karel IV. Lucemburský");
+  // osoba dole otvorí kartu a Späť vráti strom
+  await s.locator(".predok[data-hlavny]").click();
+  await s.locator("#strom").waitFor({ state: "hidden" });
+  await text(s, "Upraviť");
+  await s.goBack();
+  await s.locator(".predok[data-hlavny]").waitFor();
+  await s.goBack();
+  await s.locator("#strom").waitFor({ state: "hidden" });
+  assert.equal(await nadpis(s).textContent(), "Karel IV. Lucemburský");
+  // osoba bez rodičov
+  await s.goBack();
+  await s.fill("#hladaj", "babenberska ida");
+  await s.locator("#osoby .osoba").first().click();
+  await tuk(s, "Strom");
+  await text(s, /Rodičia nie sú zapísaní/);
+  await foto("bez-rodicov");
+  assert.deepEqual(chyby, []);
+  await koniec();
+
+  const t = await spusti({ width: 1200, height: 750 });
+  await tuk(t.s, "Otvoriť súbor");
+  await text(t.s, "Karel IV. Lucemburský");
+  await tuk(t.s, "Strom");
+  await text(t.s, "4 generácie");
+  await t.s.waitForTimeout(400);
+  await t.s.screenshot({ path: join(snimky, "strom-tablet.png") });
+  assert.equal(await t.s.evaluate(() => [...document.querySelectorAll(".predok")].filter((e) => e.getBoundingClientRect().top < 56).length), 0, "štyri generácie sú na tablete celé");
+  assert.deepEqual(t.chyby, []);
+  await t.koniec();
+}
+
+await strom();
+console.log("strom v poriadku");
 await fotky();
 console.log("fotky v poriadku");
 await telefon();

@@ -416,8 +416,10 @@ function obsahKarty(k) {
         roky(o) && p("p", { class: "tlmeny" }, roky(o)),
         k.groups.length > 0 && p("p", { class: "tlmeny" }, k.groups.join(", ")))),
     k.locked
-      ? p("p", { class: "tlmeny" }, "Osoba je zamknutá proti zmenám. Odomknúť ju ide v Atavii na počítači.")
+      ? p("div", { class: "akcie" }, p("button", { class: "tlacidlo", klik: () => otvorStrom(k.person.id) }, "Strom"),
+          p("p", { class: "tlmeny" }, "Osoba je zamknutá proti zmenám. Odomknúť ju ide v Atavii na počítači."))
       : p("div", { class: "akcie" },
+          p("button", { class: "tlacidlo", klik: () => otvorStrom(k.person.id) }, "Strom"),
           p("button", { class: "tlacidlo", klik: () => upravOsobu(k) }, "Upraviť"),
           rodic && p("button", { class: "tlacidlo", klik: () => pridajPribuzneho(k, "rodic") }, rodic.sex === "Male" ? "+ Otec" : "+ Matka"),
           p("button", { class: "tlacidlo", klik: () => pridajPribuzneho(k, "partner") }, "+ Partner"),
@@ -565,6 +567,7 @@ addEventListener("popstate", (e) => {
     if (formular) return void vojdi({ stav: "formular", id: otvorena });
   }
   if (!strom) return;
+  if (s?.stav !== "strom") zavriStrom();
   if (formular) {
     if (!formular.zmeneny) formular = null;
     else {
@@ -575,7 +578,10 @@ addEventListener("popstate", (e) => {
     }
   }
   if (s?.stav === "formular" || s?.stav === "fotka") history.back(); // už zavretý formulár alebo fotka
-  else if (s?.stav === "osoba") {
+  else if (s?.stav === "strom") {
+    if (osoby.some((o) => o.id === s.id)) ukazStrom(s.id);
+    else history.back();
+  } else if (s?.stav === "osoba") {
     if (osoby.some((o) => o.id === s.id)) ukazOsobu(s.id);
     else history.back(); // medzitým odstránená
   }
