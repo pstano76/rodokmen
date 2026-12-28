@@ -1,7 +1,7 @@
 # ZASADY_VYVOJA.md
 
 Projekt: rodinný rodokmeň pre Android na základe programu Atavia 2
-Verzia dokumentu: 0.20 (28.12.2026)
+Verzia dokumentu: 0.21 (28.12.2026)
 Stav: 0.7.0 so vzhľadom potvrdená. 0.11.0 so skúšobnou rodinou a úpravami rozmiestnenia potvrdená. 0.12.0 s mapou a navigáciou potvrdená s jednou chybou (značky pri približovaní skákali). 0.13.0 s opravou, historickými udalosťami a hrobom čaká na skúšku. Synchronizácia ostáva v pláne
 
 ## 1. Rozhodnutia
@@ -50,6 +50,7 @@ Stav: 0.7.0 so vzhľadom potvrdená. 0.11.0 so skúšobnou rodinou a úpravami r
 | R40 | 28.12.2026 | Biblický rodokmeň bude samostatný súbor podľa katolíckej Biblie. Kde sa iné vydanie líši, platí katolícke | Určil vlastník projektu |
 | R41 | 28.12.2026 | Roky v biblickom rodokmeni sa rátajú od Adama | Určil vlastník projektu. Jadro pozná len roky 1 až 9999, roky pred Kristom nie |
 | R42 | 28.12.2026 | Záväzný text pre biblický rodokmeň je Sväté písmo v preklade SSV na dkc.kbs.sk | Určil vlastník projektu |
+| R43 | 28.12.2026 | Abrahám sa narodil v roku 2008 od Adama. Druhý výklad (1948) bude pri ňom v poznámke | Vlastník projektu nechal výber na mne. Rok 2008 vychádza z Gn 11,32 a 12,4 a súhlasí so Sk 7,4 |
 
 ## 2. Návrhy, ktoré ešte čakajú na schválenie
 
@@ -324,12 +325,13 @@ Roky od Adama priamo z textu (Gn 5; 7,6; 11,10–26):
 | Noe, potopa | 1056, 1656 |
 | Arfaxad, Sale, Heber, Faleg, Reu | 1658, 1693, 1723, 1757, 1787 |
 | Sarug, Nachor, Táre | 1819, 1849, 1878 |
-| Abrahám | 1948 podľa Gn 11,26, alebo 2008 podľa Gn 11,32 a 12,4. Čaká na rozhodnutie |
+| Abrahám | 2008 (R43) |
 
 Po Abrahámovi sa roky zapíšu ako „okolo“ a s menom použitej chronológie.
 
 ## 11. História dokumentu
 
+- 0.21 (28.12.2026): rozhodnutie R43, rok narodenia Abraháma.
 - 0.20 (28.12.2026): rozhodnutie R42, časť 10 overená v preklade SSV, tabuľka rokov od Adama.
 - 0.19 (28.12.2026): rozhodnutia R40 a R41, etapy E10 a E11, plán biblického rodokmeňa v časti 10.
 - 0.18 (27.12.2026): rozhodnutia R36 až R39, pravidlá 44 až 48, zdroje historických udalostí, verzia 0.13.0.
