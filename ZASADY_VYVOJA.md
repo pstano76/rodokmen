@@ -1,7 +1,7 @@
 # ZASADY_VYVOJA.md
 
 Projekt: rodinný rodokmeň pre Android na základe programu Atavia 2
-Verzia dokumentu: 0.19 (28.12.2026)
+Verzia dokumentu: 0.20 (28.12.2026)
 Stav: 0.7.0 so vzhľadom potvrdená. 0.11.0 so skúšobnou rodinou a úpravami rozmiestnenia potvrdená. 0.12.0 s mapou a navigáciou potvrdená s jednou chybou (značky pri približovaní skákali). 0.13.0 s opravou, historickými udalosťami a hrobom čaká na skúšku. Synchronizácia ostáva v pláne
 
 ## 1. Rozhodnutia
@@ -49,6 +49,7 @@ Stav: 0.7.0 so vzhľadom potvrdená. 0.11.0 so skúšobnou rodinou a úpravami r
 | R39 | 27.12.2026 | Pramene a zlúčenie zdvojených osôb idú pred synchronizáciou | Schválil vlastník projektu |
 | R40 | 28.12.2026 | Biblický rodokmeň bude samostatný súbor podľa katolíckej Biblie. Kde sa iné vydanie líši, platí katolícke | Určil vlastník projektu |
 | R41 | 28.12.2026 | Roky v biblickom rodokmeni sa rátajú od Adama | Určil vlastník projektu. Jadro pozná len roky 1 až 9999, roky pred Kristom nie |
+| R42 | 28.12.2026 | Záväzný text pre biblický rodokmeň je Sväté písmo v preklade SSV na dkc.kbs.sk | Určil vlastník projektu |
 
 ## 2. Návrhy, ktoré ešte čakajú na schválenie
 
@@ -299,18 +300,37 @@ Program pre Windows sa synchronizácie nezúčastní (R17). Z počítača a doň
 
 Podklad: databáza Theographic (github.com/robertrouse/theographic-bible-metadata, CC BY-SA 4.0), stiahnutá a spočítaná 28.12.2026: 3 068 osôb, 1 600 má zapísaného rodiča, 66 kníh. Vychádza z Biblie kráľa Jakuba, preto sa berie len ako náčrt.
 
-Čo sa musí zmeniť podľa katolíckej Biblie:
+Záväzný text: https://dkc.kbs.sk, preklad SSV (stránka ponúka aj Novu Vulgatu). Má 73 kníh, 46 starozákonných a 27 novozákonných. Text veršov sa neopisuje, do rodokmeňa ide len meno, údaj a odkaz.
 
-1. Doplniť osoby z kníh, ktoré v podklade nie sú: Tobiáš, Judita, 1. a 2. Makabejcov, Múdrosť, Sirachovec, Baruch, dodatky k Ester a Danielovi. V podklade nie je Tobiáš, Judita, Holofernes, Zuzana z knihy Daniel ani žiadny Makabejec (overené v databáze).
-2. Lukášov rodokmeň (Lk 3,33): Nova Vulgata má medzi Aminadabom a Esromom dve mená, Admin a Arni. Biblia kráľa Jakuba má len Aram.
-3. Jozef má podľa Matúša otca Jakuba a podľa Lukáša Héliho. V podklade je len Jakub, doplniť oboch.
-4. Číslovanie veršov: rodokmeň Léviho je v katolíckych vydaniach 1 Krn 5,27–41, v Biblii kráľa Jakuba 1 Krn 6,1–15. Odkazy prečíslovať.
-5. Mená podľa slovenského katolíckeho prekladu. Text veršov sa neopisuje, len odkaz.
+Odkaz na verš ako prameň: názov „Sväté písmo, SSV“, strana „Lk 3,33“, adresa `https://dkc.kbs.sk/dkc.php?in=Lk3,33#lk_3_33`. Rozsah `?in=Lk3,23-38` ukáže len vybrané verše, jeden verš celú kapitolu.
 
-Roky: čísla v Gn 5 sú v oboch Bibliách rovnaké. Priamo z textu ide Noe 1056 a potopa 1656. Od Abraháma ďalej sa výklady rozchádzajú, tieto roky sa zapíšu ako „okolo“ a s menom použitej chronológie.
+Čo sa líši od podkladu (všetko overené v SSV 28.12.2026):
+
+1. Knihy navyše: Tobiáš, Judita, 1. a 2. Machabejcov, Múdrosť, Sirachovec, Baruch, dodatky k Ester a Danielovi. Podklad z nich nemá nikoho. Tob 1,1–9 dáva 10 príbuzných osôb, Jdt 8,1 predkov Judity až po Izraela (15 mien), 1 Mach 2,1–5 otca, starého otca a piatich synov Matatiáša.
+2. Lk 3,33: medzi Aminadabom a Ezromom sú Admin a Arni. Podklad má len Arama. Rút 4,19 a Mt 1,3–4 majú Arama aj v SSV.
+3. Dvaja otcovia, zapíšu sa obaja, druhý ako ďalší rodičia s vysvetlením:
+   - Jozef: Jakub (Mt 1,16) a Heli (Lk 3,23),
+   - Salatiel: Jechoniáš (Mt 1,12; 1 Krn 3,17) a Néri (Lk 3,27),
+   - Zorobábel: Salatiel (Mt 1,12; Lk 3,27) a Fadaiáš (1 Krn 3,19).
+4. Číslovanie: Léviho rodokmeň je 1 Krn 5,27–41, v podklade 1 Krn 6,1–15.
+5. Tá istá osoba má v rôznych knihách iný tvar mena (Izai a Jesse, Ezron a Ezrom, Faleg a Fálek). Hlavné meno je starozákonné, ostatné sa zapíšu ako ďalšie meno.
+
+Roky od Adama priamo z textu (Gn 5; 7,6; 11,10–26):
+
+| Udalosť | Rok |
+|---|---|
+| Set, Enos, Kainan, Malaleel | 130, 235, 325, 395 |
+| Jared, Henoch, Matuzalem, Lamech | 460, 622, 687, 874 |
+| Noe, potopa | 1056, 1656 |
+| Arfaxad, Sale, Heber, Faleg, Reu | 1658, 1693, 1723, 1757, 1787 |
+| Sarug, Nachor, Táre | 1819, 1849, 1878 |
+| Abrahám | 1948 podľa Gn 11,26, alebo 2008 podľa Gn 11,32 a 12,4. Čaká na rozhodnutie |
+
+Po Abrahámovi sa roky zapíšu ako „okolo“ a s menom použitej chronológie.
 
 ## 11. História dokumentu
 
+- 0.20 (28.12.2026): rozhodnutie R42, časť 10 overená v preklade SSV, tabuľka rokov od Adama.
 - 0.19 (28.12.2026): rozhodnutia R40 a R41, etapy E10 a E11, plán biblického rodokmeňa v časti 10.
 - 0.18 (27.12.2026): rozhodnutia R36 až R39, pravidlá 44 až 48, zdroje historických udalostí, verzia 0.13.0.
 - 0.17 (27.12.2026): rozhodnutia R32 až R35, pravidlo 36 zmenené, 39 až 43 nové, verzia 0.12.0.
