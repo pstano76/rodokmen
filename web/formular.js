@@ -40,10 +40,10 @@ function prepinac(nazov, moznosti, vybrane, zmena) {
 const skupinaPoli = (nadpis, ...deti) => p("section", { class: "oddiel policka" }, p("h2", {}, nadpis), deti);
 
 /** Otvorí formulár. `uloz` vráti `Zmeneny`, alebo `null`, keď si to používateľ rozmyslel. */
-/** `ukazNovu`: po uložení otvoriť kartu novej osoby namiesto návratu tam, odkiaľ formulár prišiel. */
-async function otvorFormular(nadpis, obsah, uloz, naKartu, ukazNovu) {
+/** `ukazNovu`: po uložení otvoriť kartu osoby zo zápisu namiesto návratu tam, odkiaľ formulár prišiel. */
+async function otvorFormular(nadpis, obsah, uloz, naKartu, ukazNovu, ano = "Uložiť") {
   const zoznamMiest = await invoke("miesta").catch(() => []);
-  const tlacidlo = p("button", { class: "tlacidlo hlavne", form: "formular" }, "Uložiť");
+  const tlacidlo = p("button", { class: "tlacidlo hlavne", form: "formular" }, ano);
   const form = p("form", { id: "formular", class: "obsah" }, obsah,
     p("datalist", { id: "miesta" }, zoznamMiest.map((m) => p("option", { value: m }))),
     p("div", { class: "medzera" }));
@@ -297,14 +297,36 @@ async function upravOsobu(k, naCast) {
   const u = kartaNaZapis(k);
   let navyse;
   try { navyse = await doFormulara(k); } catch (e) { return void ohlas(e); }
-  await otvorFormular(`Upraviť: ${k.person.name || "bez mena"}`, [
-    poliaOsoby(u, undefined, navyse),
-    p("p", { class: "tlmeny" }, "Pramene sa tu zatiaľ upraviť nedajú, ostanú bez zmeny."),
-  ], () => invoke("uprav_osobu", { id: k.person.id, udaje: u }), k.person.id);
+  await otvorFormular(`Upraviť: ${k.person.name || "bez mena"}`, poliaOsoby(u, undefined, navyse), () => invoke("uprav_osobu", { id: k.person.id, udaje: u }), k.person.id);
   if (!naCast) return;
   const nadpis = [...document.querySelectorAll("#formular h2")].find((h) => h.textContent === naCast);
   const lista = $("karta").querySelector(".lista").getBoundingClientRect();
   if (nadpis) $("karta").scrollBy(0, nadpis.parentElement.getBoundingClientRect().top - lista.bottom);
+}
+
+const najdiOsoby = (text, okrem) => {
+  const slova = bezDiakritiky(text).split(/\s+/).filter(Boolean);
+  return slova.length ? osoby.filter((o) => !okrem.includes(o.id) && slova.every((s) => o.kluc.includes(s))).slice(0, 30) : [];
+};
+/** Okno s hľadaním osoby. `navrhy` sa ukážu, kým sa nič nehľadá. Vráti osobu, alebo `null`. */
+function vyberOsobu(nadpis, okrem, navrhy = [], uvod) {
+  return new Promise((hotovo) => {
+    const d = $("okno");
+    let vybrana = null;
+    const vysledky = p("div", { class: "najdene" });
+    const ukaz = (text) => {
+      const kto = text.trim() ? najdiOsoby(text, okrem) : navrhy;
+      vysledky.replaceChildren(...kto.map((o) => p("button", { type: "button", class: "osoba", klik: () => { vybrana = o; d.close(); } },
+        p("span", { class: `znak ${o.sex}` }), p("span", {}, p("b", {}, o.meno), roky(o) && p("small", {}, roky(o))))));
+      if (!kto.length && text.trim()) vysledky.append(p("p", { class: "tlmeny" }, "Nikto taký tu nie je."));
+    };
+    ukaz("");
+    d.replaceChildren(p("div", { class: "hlava-okna" }, p("h2", {}, nadpis),
+      p("button", { class: "ikona", "aria-label": "Zrušiť", klik: () => d.close() }, ikona("zavri"))),
+      uvod ? p("p", {}, uvod) : "", pole("Hľadať meno alebo rok", "", ukaz), vysledky);
+    d.addEventListener("close", () => hotovo(vybrana), { once: true });
+    d.showModal();
+  });
 }
 
 /** Pridanie rodiča, partnera alebo dieťaťa: nová osoba, alebo niekto, kto už v rodokmeni je. */
@@ -355,9 +377,8 @@ async function pridajPribuzneho(k, druh, keZvazku) {
   let existujuca = null;
   const vysledky = p("div", {});
   const vyhladaj = (text) => {
-    const slova = bezDiakritiky(text).split(/\s+/).filter(Boolean);
     existujuca = null;
-    vysledky.replaceChildren(...(slova.length ? osoby.filter((o) => o.id !== k.person.id && slova.every((s) => o.kluc.includes(s))).slice(0, 30) : [])
+    vysledky.replaceChildren(...najdiOsoby(text, [k.person.id])
       .map((o) => {
         const r = p("input", { type: "radio", name: "existujuca" });
         r.addEventListener("change", () => { existujuca = o.id; });

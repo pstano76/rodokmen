@@ -23,6 +23,8 @@ async function zmenNastavenie(zmena) {
 }
 
 const NOVINKY = [
+  "Pramene: zápisy z matrík a listín pri osobách, so snímkou, odkazom a prehľadom kníh",
+  "Zdvojené osoby: vyhľadanie, porovnanie vedľa seba a zlúčenie",
   "Hrob osoby s polohou zo zariadenia alebo z fotky",
   "Historické udalosti na časovej osi, s vekom tých, ktorí vtedy žili",
   "Mapa miest z rodokmeňa a otvorenie miesta v navigácii",

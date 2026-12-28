@@ -1,7 +1,7 @@
 "use strict";
 // Prehľady nad celým rodokmeňom: výročia, časová os, štatistiky. Počíta ich jadro.
 
-const ZALOZKY = { vyrocia: "Výročia", os: "Časová os", mapa: "Mapa", statistiky: "Štatistiky" };
+const ZALOZKY = { vyrocia: "Výročia", os: "Časová os", mapa: "Mapa", statistiky: "Štatistiky", pramene: "Pramene", zdvojene: "Zdvojené osoby" };
 let zalozka = "vyrocia";
 let prehladZiadost = 0;
 const vyrociaVolby = { dni: "30", co: "" };
@@ -24,8 +24,11 @@ function otvorPrehlad(ktory = zalozka) {
 function zavriPrehlad() {
   prehladZiadost++;
   $("prehlad").hidden = true;
+  delete $("prehlad").dataset.pramen;
   $("prehlad").replaceChildren();
 }
+/** Znova nakreslí to, čo patrí k miestu v histórii: záložku alebo otvorený prameň. */
+const obnovPrehlad = () => history.state?.pramen ? ukazPramen(history.state.pramen) : ukazPrehlad();
 function osobaZPrehladu(id) {
   zavriPrehlad();
   vojdi({ stav: "osoba", id });
@@ -37,6 +40,7 @@ async function ukazPrehlad(ktory = zalozka) {
   zalozka = ktory;
   const moja = ++prehladZiadost;
   const telo = p("div", { class: "telo-prehladu" }, p("p", { class: "tlmeny cakanie" }, "Počítam…"));
+  delete $("prehlad").dataset.pramen;
   $("prehlad").replaceChildren(
     p("div", { class: "hlava" },
       p("div", { class: "lista" },
@@ -46,8 +50,10 @@ async function ukazPrehlad(ktory = zalozka) {
         p("button", { "aria-current": k === ktory && "true", klik: () => ukazPrehlad(k) }, text)))),
     telo);
   $("prehlad").hidden = false;
+  const zvolena = $("prehlad").querySelector(".casti [aria-current]");
+  zvolena.parentElement.scrollLeft = zvolena.offsetLeft - 40;
   try {
-    const obsah = await { vyrocia: obsahVyroci, os: obsahOsi, mapa: obsahMapy, statistiky: obsahStatistik }[ktory](telo);
+    const obsah = await { vyrocia: obsahVyroci, os: obsahOsi, mapa: obsahMapy, statistiky: obsahStatistik, pramene: obsahPramenov, zdvojene: obsahZdvojenych }[ktory](telo);
     if (moja === prehladZiadost) telo.replaceChildren(...[obsah].flat().filter(Boolean));
     if (moja === prehladZiadost) telo.dispatchEvent(new Event("hotovo"));
   } catch (e) {

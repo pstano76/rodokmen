@@ -144,7 +144,7 @@ dialog .chyba { color: #b3261e; margin-top: 8px; }
 .moznosti.husto small { font-size: 15px; }
 .moznosti .odstranit { margin-top: 14px; border-color: var(--hlavna); color: var(--hlavna); }
 .moznosti small { display: block; font-weight: 400; color: var(--tlmeny); }
-.tlacidlo:disabled { opacity: .55; }
+.tlacidlo:disabled, .ikona:disabled { opacity: .45; }
 
 .karta .lista .tlacidlo { flex: none; padding: 8px 18px; }
 .s-formularom .karta > .lista { display: flex; }
@@ -196,6 +196,8 @@ form.obsah { padding-top: 10px; }
 .popis b { display: block; }
 .popis small { color: #c6b8bc; font-size: 16px; }
 .listovanie { display: flex; justify-content: space-between; }
+.platno > .s-ramikom { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; }
+.s-ramikom i { position: absolute; border: 0 solid #a31d33; }
 .ramik { position: absolute; border: 2px solid #fff; border-radius: 3px; box-shadow: 0 0 0 100vmax rgb(0 0 0 / .6); pointer-events: none; }
 .chyba-fotky { position: absolute; inset: 0; display: grid; place-items: center; padding: 32px; text-align: center; overflow-wrap: anywhere; }
 
@@ -383,6 +385,51 @@ dialog form > .tlmeny { margin-top: 12px; }
   .rodokmen.s-kartou.s-panelom .clona { display: block; position: fixed; inset: 0; z-index: 2; background: rgb(0 0 0 / .45); }
 }
 /* tablet: zoznam a karta vedľa seba */
+/* pramene */
+.zapis { align-items: flex-start; }
+.zapis > img, .kniha { flex: none; width: 44px; height: 44px; margin-top: 3px; border: 1px solid var(--ciara); border-radius: 3px; object-fit: cover; }
+.kniha { display: grid; place-items: center; color: var(--hlavna); }
+.kniha .kresba { width: 24px; height: 24px; }
+.zapis small { display: block; }
+.obsah > .zapis { padding-left: 0; padding-right: 0; }
+.policka.dolna { margin: 0 -16px 24px; }
+.oddiel .zapis + .zapis, .obsah > .zapis + .zapis, .dvojnici + .dvojnici { border-top: 1px solid var(--ciara); }
+.obsah-zapisu { max-height: 68vh; overflow-y: auto; margin: 6px -16px 0; }
+.obsah-zapisu dl { margin: 0; }
+.sikmy { display: flex; align-items: center; gap: 12px; }
+.sikmy .kresba { flex: none; width: 22px; height: 22px; }
+.sikmy span { min-width: 0; }
+.sikmy small { display: block; color: var(--tlmeny); font-weight: 400; font-size: 15px; overflow-wrap: anywhere; }
+.snimky { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
+.snimky:not(:empty) { margin-top: 14px; }
+.snimky div { display: flex; align-items: center; border: 1px solid var(--ciara); border-radius: 3px; }
+.snimky img { flex: 1; min-width: 0; height: 96px; object-fit: cover; }
+.najdene { max-height: 48vh; min-height: 120px; overflow-y: auto; margin: 8px -16px 0; }
+.pramen > h2 { margin: 12px 0 4px; font-size: 24px; line-height: 1.2; overflow-wrap: anywhere; }
+.pramen .udaj, .pramen > .odkaz { padding-left: 0; padding-right: 0; }
+.zaznam { padding: 10px 0; border-top: 1px solid var(--ciara); overflow-wrap: anywhere; }
+.zaznam small { font-size: 16px; color: var(--tlmeny); }
+.zaznam p { white-space: pre-line; }
+
+/* zlúčenie dvoch zápisov tej istej osoby */
+.obsah > .dvojnici { flex-wrap: wrap; gap: 4px 16px; padding: 12px 0; }
+.dvojnici > span { flex: 1 1 40%; min-width: 0; overflow-wrap: anywhere; }
+.dvojnici > span small { display: block; }
+.dvojnici > small { flex: 1 0 100%; }
+.porovnanie { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; margin-top: 10px; }
+.porovnanie h3 { grid-column: 1 / -1; padding: 8px 0 0; border-top: 1px solid var(--ciara); color: var(--popis); font-size: 15px; }
+.porovnanie > div { min-width: 0; overflow-wrap: anywhere; white-space: pre-line; }
+.strana { display: flex; flex-direction: column; gap: 4px; min-height: 60px; min-width: 0; padding: 10px; margin-bottom: 8px; border: 1px solid var(--ciara); border-radius: 3px; background: var(--papier); text-align: left; overflow-wrap: anywhere; }
+.strana img { width: 60px; height: 80px; object-fit: cover; }
+.strana b { font-family: var(--mena); font-size: 19px; line-height: 1.2; }
+.strana small { font-size: 15px; color: var(--tlmeny); }
+.strana[aria-pressed="true"] { border: 2px solid var(--hlavna); padding: 9px; }
+.strana[aria-pressed="true"] small { color: var(--popis); font-weight: 700; }
+.rozdiel { margin: 14px 0 0; padding: 0; border: 0; border-top: 1px solid var(--ciara); }
+.rozdiel legend { padding: 8px 8px 0 0; color: var(--popis); font-size: 15px; font-weight: 700; }
+.rozdiel img { width: 72px; height: 96px; object-fit: cover; }
+.upozornenie { margin: 0 0 16px; padding: 10px 14px; border: 1px solid var(--hlavna); border-radius: 3px; background: var(--list); }
+
 @media (min-width: 840px) {
   .rodokmen { display: grid; grid-template-columns: 360px minmax(0, 1fr); }
   .zoznam { border-right: 1px solid var(--ciara); }

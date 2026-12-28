@@ -23,6 +23,8 @@ pub struct Karta {
     #[serde(flatten)]
     pub karta: PersonCard,
     pub hrob: Option<Hrob>,
+    /// Názvy prameňov, z ktorých sú zápisy na karte.
+    pub pramene: Vec<(i64, String)>,
 }
 
 #[derive(Debug, Serialize)]
@@ -54,7 +56,12 @@ impl Kniznica {
             Some(m) => self.hrob(id, m)?,
             None => None,
         };
-        Ok(Karta { karta, hrob })
+        let pramene = self.nazvy_pramenov(&karta)?;
+        Ok(Karta {
+            karta,
+            hrob,
+            pramene,
+        })
     }
 
     fn miesto(&self, nazov: &str) -> Result<Option<PlaceInfo>, Chyba> {

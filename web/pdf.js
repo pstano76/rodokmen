@@ -187,6 +187,11 @@ async function kartaPdf(k, { skry, fotky }) {
         y += 2;
       }
     }
+    const zapisy = zapisyKarty(k);
+    if (zapisy.length) {
+      nadpis("Pramene");
+      for (const z of zapisy) udajPdf(z.nazov, [z.c.page, coDoklada(z), z.c.note].filter(Boolean).join("\n"));
+    }
     const obrazky = fotky ? k.media.filter(jeObrazok) : [];
     if (obrazky.length) nadpis("Fotky", 105); // nadpis nesmie ostať sám na konci strany
     for (let i = 0; i < obrazky.length; i += 2) {

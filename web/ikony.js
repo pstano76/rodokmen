@@ -34,6 +34,9 @@ const IKONY = {
   otvor: "M3 19V5h6l2 3h10v11z",
   vlavo: "M15 5l-7 7 7 7",
   vpravo: "M9 5l7 7-7 7",
+  kniha: "M12 6v14M3 4h6l3 2 3-2h6v14h-6l-3 2-3-2H3z",
+  odkaz: "M13 4h7v7M20 4l-9 9M9 6H4v14h14v-5",
+  zluc: "M3 5h4l5 7h9M3 19h4l5-7M17 8l4 4-4 4",
   foto: "M3 7h5l2-3h4l2 3h5v12H3zM9 10h6v6H9z",
 };
 function ikona(nazov) {

@@ -24,6 +24,8 @@ use atavia_core::{
 use serde::{Deserialize, Serialize};
 
 pub mod hrob;
+pub mod pramene;
+pub mod zluc;
 
 /// Čo sa má oknu povedať. `HesloTreba` a `HesloZle` nie sú poruchy, okno si vypýta heslo.
 #[derive(Debug, Serialize, PartialEq)]
@@ -840,21 +842,13 @@ impl Kniznica {
 
     /// Jadro berie fotky z disku. Priečinok po zápise maže ten, kto si ho vypýtal.
     fn docasne_fotky(&self, fotky: &[NovaFotka]) -> Result<(PathBuf, Vec<NewMedia>), Chyba> {
-        use base64::Engine;
         let dir = self.priecinok.join("fotky-tmp");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir)?;
         let zapis = || {
             let mut nove = Vec::new();
             for (i, f) in fotky.iter().enumerate() {
-                let obsah = base64::engine::general_purpose::STANDARD
-                    .decode(&f.data)
-                    .map_err(|_| Chyba::Ina("Fotka sa nepreniesla celá.".into()))?;
-                let pripona = match obsah.as_slice() {
-                    [0xFF, 0xD8, 0xFF, ..] => "jpg",
-                    [0x89, b'P', b'N', b'G', ..] => "png",
-                    _ => return Err(Chyba::Ina("Tento obrázok sa nedá uložiť.".into())),
-                };
+                let (pripona, obsah) = obsah_fotky(f)?;
                 let cesta = dir.join(format!("{i}.{pripona}"));
                 std::fs::write(&cesta, obsah)?;
                 nove.push(NewMedia {
@@ -1254,6 +1248,19 @@ impl Kniznica {
         let mut zoznam = self.nacitaj_zoznam();
         zoznam.remove(&id);
         self.uloz_zoznam(&zoznam)
+    }
+}
+
+/// Prípona a obsah fotky, ktorú poslalo okno.
+fn obsah_fotky(f: &NovaFotka) -> Result<(&'static str, Vec<u8>), Chyba> {
+    use base64::Engine;
+    let obsah = base64::engine::general_purpose::STANDARD
+        .decode(&f.data)
+        .map_err(|_| Chyba::Ina("Fotka sa nepreniesla celá.".into()))?;
+    match obsah.as_slice() {
+        [0xFF, 0xD8, 0xFF, ..] => Ok(("jpg", obsah)),
+        [0x89, b'P', b'N', b'G', ..] => Ok(("png", obsah)),
+        _ => Err(Chyba::Ina("Tento obrázok sa nedá uložiť.".into())),
     }
 }
 

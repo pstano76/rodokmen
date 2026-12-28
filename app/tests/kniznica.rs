@@ -1026,3 +1026,290 @@ fn hrob_s_polohou() {
     );
     std::fs::remove_dir_all(p).unwrap();
 }
+
+#[test]
+fn pramene_a_zapisy() {
+    use atavia_core::sources::{Citation, RecordTarget, SourceData};
+    use base64::Engine;
+    use rodokmen_lib::kniznica::NovaFotka;
+    let p = priecinok("pramene");
+    let mut k = Kniznica::nova(p.clone()).unwrap();
+    k.odloz(&rodz(None)).unwrap();
+    let o = k.preved(None).unwrap();
+    let kto = |m: &str| o.osoby.iter().find(|x| x.given == m).unwrap().id;
+    let (jan, maria, peter) = (kto("Ján"), kto("Mária"), kto("Peter"));
+    let ciel = |k: &Kniznica, osoba: i64, druh: Option<&str>| {
+        let g = k.co_doklada(osoba, &[], None).unwrap();
+        let g = g.iter().find(|g| g.person.id == osoba).unwrap().clone();
+        let i = g
+            .items
+            .iter()
+            .find(|i| i.kind.as_deref() == druh)
+            .unwrap_or_else(|| panic!("{druh:?} medzi {:?}", g.items));
+        RecordTarget {
+            event: i.event,
+            person: i.event.is_none().then_some(osoba),
+        }
+    };
+    let skupiny = k.co_doklada(peter, &[], None).unwrap();
+    assert_eq!(
+        skupiny
+            .iter()
+            .map(|g| (g.person.id, g.relation.as_str()))
+            .collect::<Vec<_>>(),
+        [(peter, "self"), (jan, "father"), (maria, "mother")]
+    );
+    assert_eq!(k.karta_s_hrobom(peter).unwrap().pramene, []);
+
+    // nový zápis založí knihu, dokladá syna aj matku a nesie snímku; všetko je jeden krok
+    let snimka = NovaFotka {
+        data: base64::engine::general_purpose::STANDARD.encode(b"\xFF\xD8\xFF\xE0matrika"),
+        druh: "document".into(),
+        nazov: String::new(),
+        rok: String::new(),
+    };
+    let zapis = Citation {
+        page: "str. 12, č. 34".into(),
+        note: "Kmotor Juraj".into(),
+        link: vec![
+            ciel(&k, peter, Some("birth")),
+            ciel(&k, peter, None),
+            ciel(&k, maria, None),
+        ],
+        ..Default::default()
+    };
+    let z = k
+        .uloz_zapis(
+            peter,
+            &[],
+            zapis.clone(),
+            "Matrika N 1910–1930, Žilina",
+            &[snimka],
+        )
+        .unwrap();
+    assert_eq!(
+        z.historia.undo.as_deref(),
+        Some("Zápis z prameňa: Peter Skúšobný")
+    );
+    k.krok(true).unwrap();
+    assert!(k.pramene().unwrap().is_empty(), "späť zmizne aj kniha");
+    k.krok(false).unwrap();
+    let karta = k.karta_s_hrobom(peter).unwrap();
+    let kniha = karta.pramene[0].0;
+    assert_eq!(
+        karta.pramene,
+        [(kniha, "Matrika N 1910–1930, Žilina".to_string())]
+    );
+    let narodenie = karta
+        .karta
+        .events
+        .iter()
+        .find(|e| e.kind == "birth")
+        .unwrap();
+    let c = narodenie.citations[0].clone();
+    assert_eq!(
+        (c.page.as_str(), c.images.len(), c.shared),
+        ("str. 12, č. 34", 1, 2)
+    );
+    assert_eq!(karta.karta.citations[0].share, c.share);
+    assert_eq!(k.karta(maria).unwrap().citations[0].note, "Kmotor Juraj");
+    let f = k.fotka(c.images[0]).unwrap();
+    assert_eq!(
+        (f.title.as_str(), f.persons),
+        ("Matrika N 1910–1930, Žilina, str. 12, č. 34", 0)
+    );
+
+    // oprava platí všade, rovnaký názov inými písmenami nezaloží druhú knihu
+    let zmena = Citation {
+        page: "str. 13".into(),
+        unlink: vec![ciel(&k, peter, None)],
+        link: Vec::new(),
+        ..c.clone()
+    };
+    k.uloz_zapis(peter, &[], zmena, "  matrika n 1910–1930,  Žilina ", &[])
+        .unwrap();
+    let ps = k.pramene().unwrap();
+    assert_eq!((ps.len(), ps[0].citations, ps[0].records), (1, 2, 1));
+    assert_eq!(k.karta(maria).unwrap().citations[0].page, "str. 13");
+    assert!(k.karta(peter).unwrap().citations.is_empty());
+    let u = k.pouzitia_pramena(kniha).unwrap();
+    assert_eq!(u.len(), 2);
+
+    // zamknutá matka: ani oprava jej údaja, ani odstránenie zápisu, ktorý ju dokladá
+    k.zamkni_osobu(maria, true).unwrap();
+    let krokov = k.historia().unwrap().undo;
+    let c = k.karta(peter).unwrap().events[0].citations[0].clone();
+    assert!(matches!(k.zmaz_zapis(peter, c.clone()), Err(Chyba::Ina(t)) if t.contains("Mária")));
+    let odpoj = Citation {
+        unlink: vec![ciel(&k, maria, None)],
+        ..c.clone()
+    };
+    assert!(
+        k.uloz_zapis(peter, &[], odpoj, "Matrika N 1910–1930, Žilina", &[])
+            .is_err()
+    );
+    assert_eq!(k.historia().unwrap().undo, krokov);
+    assert!(matches!(k.zmaz_pramen(kniha), Err(Chyba::Ina(t)) if t.contains("Mária")));
+    k.zamkni_osobu(maria, false).unwrap();
+
+    // zlúčenie dvoch kníh, úprava knihy, odstránenie zápisu a knihy
+    let samostatny = Citation {
+        page: "fol. 2".into(),
+        link: vec![ciel(&k, jan, Some("birth"))],
+        ..Default::default()
+    };
+    k.uloz_zapis(jan, &[], samostatny, "Matrika Žilina", &[])
+        .unwrap();
+    let druha = k
+        .pramene()
+        .unwrap()
+        .iter()
+        .find(|p| p.id != kniha)
+        .unwrap()
+        .id;
+    k.spoj_pramene(kniha, druha).unwrap();
+    assert_eq!(k.pramene().unwrap().len(), 1);
+    let mut udaje: SourceData = k.pramene().unwrap()[0].data.clone();
+    udaje.repository = "Štátny archív v Žiline".into();
+    k.uprav_pramen(kniha, &udaje).unwrap();
+    assert_eq!(
+        k.pramene().unwrap()[0].data.repository,
+        "Štátny archív v Žiline"
+    );
+    // zápis pri jedinom údaji (samostatný) aj spoločný sa odstráni celý, kniha ostane
+    let c = k.karta(jan).unwrap().events[0].citations[0].clone();
+    k.zmaz_zapis(jan, c).unwrap();
+    assert!(k.karta(jan).unwrap().events[0].citations.is_empty());
+    let c = k.karta(peter).unwrap().events[0].citations[0].clone();
+    let z = k.zmaz_zapis(peter, c).unwrap();
+    assert_eq!(
+        z.historia.undo.as_deref(),
+        Some("Odstránenie zápisu: Peter Skúšobný")
+    );
+    assert!(k.karta(maria).unwrap().citations.is_empty());
+    let ps = k.pramene().unwrap();
+    assert_eq!((ps.len(), ps[0].citations), (1, 0));
+    k.zmaz_pramen(kniha).unwrap();
+    assert!(k.pramene().unwrap().is_empty());
+
+    // zápis bez knihy
+    let bez = Citation {
+        note: "Rozprávala stará mama".into(),
+        link: vec![ciel(&k, peter, None)],
+        ..Default::default()
+    };
+    k.uloz_zapis(peter, &[], bez, " ", &[]).unwrap();
+    let ps = k.pramene().unwrap();
+    assert!(ps.len() == 1 && ps[0].unsorted);
+    assert_eq!(
+        k.karta_s_hrobom(peter).unwrap().pramene,
+        [(ps[0].id, String::new())]
+    );
+    std::fs::remove_dir_all(p).unwrap();
+}
+
+#[test]
+fn zluci_zdvojene_osoby() {
+    use atavia_core::media::merge::MergeChoice;
+    let p = priecinok("zluc");
+    let mut k = Kniznica::nova(p.clone()).unwrap();
+    k.odloz(&rodz(None)).unwrap();
+    let o = k.preved(None).unwrap();
+    let kto = |m: &str| o.osoby.iter().find(|x| x.given == m).unwrap().id;
+    let (jan, peter) = (kto("Ján"), kto("Peter"));
+    assert!(k.zdvojene().unwrap().is_empty());
+    let druhy = |datum: &str, miesto: &str| PersonData {
+        sex: Some(Sex::Male),
+        names: vec![Name {
+            given: "Ján".into(),
+            surname: "Skúšobný".into(),
+            kind: NameKind::Primary,
+            ..Default::default()
+        }],
+        events: vec![EventData {
+            kind: "birth".into(),
+            date: datum.into(),
+            place: miesto.into(),
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    let dvojnik = k
+        .nova_osoba(&druhy("4.5.1890", "Čadca"))
+        .unwrap()
+        .osoba
+        .unwrap();
+    let d = k.zdvojene().unwrap();
+    assert_eq!((d.len(), d[0].a.id, d[0].b.id), (1, jan, dvojnik));
+    assert!(d[0].score > 50 && !d[0].reasons.is_empty());
+
+    // „Nie sú totožné“ sa pamätá a dá sa vrátiť
+    k.nie_su_totozne(jan, dvojnik).unwrap();
+    assert!(k.zdvojene().unwrap().is_empty());
+    k.krok(true).unwrap();
+    assert_eq!(k.zdvojene().unwrap().len(), 1);
+
+    let n = k.porovnaj_osoby(jan, dvojnik).unwrap();
+    let datum = n
+        .conflicts
+        .iter()
+        .find(|c| c.this_value == "1890" && c.other_value == "4.5.1890")
+        .unwrap();
+    assert!(datum.finer, "presnejší dátum sa má ponúknuť");
+    let volby = [(datum.key.clone(), MergeChoice::Take(true))].into();
+
+    // zamknutá osoba sa nezlúči
+    k.zamkni_osobu(dvojnik, true).unwrap();
+    assert!(k.zluc_osoby(jan, dvojnik, &volby).is_err());
+    k.zamkni_osobu(dvojnik, false).unwrap();
+
+    k.uvodna_osoba(Some(dvojnik)).unwrap();
+    let z = k.zluc_osoby(jan, dvojnik, &volby).unwrap();
+    assert_eq!((z.osoba, z.osoby.len()), (Some(jan), 3));
+    let karta = k.karta(jan).unwrap();
+    let narodenie = &karta.events[0];
+    assert_eq!(
+        (narodenie.date.as_str(), narodenie.place.as_str()),
+        ("4.5.1890", "Čadca")
+    );
+    assert_eq!(
+        k.karta(peter).unwrap().parents[0]
+            .father
+            .as_ref()
+            .unwrap()
+            .id,
+        jan
+    );
+    // rodokmeň sa otvorí na tom, kto ostal
+    let strom = k.stromy()[0].id;
+    assert_eq!(k.otvor(strom, None).unwrap().vybrana, Some(jan));
+    std::fs::remove_dir_all(p).unwrap();
+}
+
+#[test]
+fn odkaz_pramena_len_na_web() {
+    use rodokmen_lib::webova_adresa as w;
+    assert_eq!(
+        w(" https://dkc.kbs.sk/a#b ").as_deref(),
+        Some("https://dkc.kbs.sk/a#b")
+    );
+    assert_eq!(
+        w("www.familysearch.org/ark:/61903").as_deref(),
+        Some("https://www.familysearch.org/ark:/61903")
+    );
+    assert_eq!(
+        w("HTTP://slovakiana.sk").as_deref(),
+        Some("HTTP://slovakiana.sk")
+    );
+    for zle in [
+        "",
+        "str. 12",
+        "str.12",
+        "javascript:alert(1)",
+        "file:///data/x",
+        "intent://x",
+        "kniha",
+    ] {
+        assert_eq!(w(zle), None, "{zle}");
+    }
+}

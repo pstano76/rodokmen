@@ -1,8 +1,8 @@
 # ZASADY_VYVOJA.md
 
 Projekt: rodinný rodokmeň pre Android na základe programu Atavia 2
-Verzia dokumentu: 0.21 (28.12.2026)
-Stav: 0.7.0 so vzhľadom potvrdená. 0.11.0 so skúšobnou rodinou a úpravami rozmiestnenia potvrdená. 0.12.0 s mapou a navigáciou potvrdená s jednou chybou (značky pri približovaní skákali). 0.13.0 s opravou, historickými udalosťami a hrobom čaká na skúšku. Synchronizácia ostáva v pláne
+Verzia dokumentu: 0.22 (28.12.2026)
+Stav: 0.7.0 so vzhľadom potvrdená. 0.11.0 so skúšobnou rodinou a úpravami rozmiestnenia potvrdená. 0.12.0 s mapou a navigáciou potvrdená s jednou chybou (značky pri približovaní skákali). 0.13.0 s opravou, historickými udalosťami a hrobom a 0.14.0 s prameňmi a zlúčením zdvojených osôb čakajú na spoločnú skúšku. Synchronizácia ostáva v pláne
 
 ## 1. Rozhodnutia
 
@@ -51,12 +51,16 @@ Stav: 0.7.0 so vzhľadom potvrdená. 0.11.0 so skúšobnou rodinou a úpravami r
 | R41 | 28.12.2026 | Roky v biblickom rodokmeni sa rátajú od Adama | Určil vlastník projektu. Jadro pozná len roky 1 až 9999, roky pred Kristom nie |
 | R42 | 28.12.2026 | Záväzný text pre biblický rodokmeň je Sväté písmo v preklade SSV na dkc.kbs.sk | Určil vlastník projektu |
 | R43 | 28.12.2026 | Abrahám sa narodil v roku 2008 od Adama. Druhý výklad (1948) bude pri ňom v poznámke | Vlastník projektu nechal výber na mne. Rok 2008 vychádza z Gn 11,32 a 12,4 a súhlasí so Sk 7,4 |
+| R44 | 28.12.2026 | Verzie 0.13.0 a 0.14.0 sa skúšajú naraz | Určil vlastník projektu |
 
 ## 2. Návrhy, ktoré ešte čakajú na schválenie
 
 | # | Návrh | Dôvod |
 |---|---|---|
 | N6 | Synchronizácia podľa časti 9 | Pokus z 27.12.2026 potvrdil, že jadro vie spojiť dve kópie |
+| N7 | „Kde už som hľadal“: pri osobe zoznam kníh, ktoré sú prezreté bez výsledku | Atavia na počítači to má. Mobil tieto údaje zachová, ale neukáže |
+| N8 | Prepojenie krstného rodiča alebo svedka s osobou v rodokmeni a na karte časť Pri udalostiach iných osôb | Atavia na počítači to má. V mobile sa zapíše len meno |
+| N9 | Vyznačenie časti snímky, kde zápis je | Mobil rámik z počítača ukáže, nakresliť ho zatiaľ nevie |
 
 ## 3. Pravidlá pre údaje
 
@@ -110,6 +114,11 @@ Stav: 0.7.0 so vzhľadom potvrdená. 0.11.0 so skúšobnou rodinou a úpravami r
 46. Povolenie na polohu zariadenia sa pýta, len keď človek zvolí Som pri hrobe. Poloha ostáva v rodokmeni.
 47. Fotka na zistenie polohy sa vyberá cez súbory, nie cez výber fotiek Androidu, ten polohu z fotky odstráni.
 48. Do historických udalostí patrí len to, čo má overený dátum a zdroj v časti 6. Udalosti zapísané v Atavii do súboru rodokmeňa sa ukážu tiež.
+49. Prameň je celá kniha alebo listina, zápis jedno miesto v nej. Jeden zápis môže dokladať viac údajov aj osôb a jeho oprava platí všade, rovnako ako v Atavii. Zápis musí dokladať aspoň jeden údaj.
+50. Zápis sa nedá pridať, odobrať ani zmazať s prameňom pri zamknutej osobe.
+51. Odkaz pri prameni sa otvorí v prehliadači a len keď je to webová adresa.
+52. Dve osoby sa nikdy nezlúčia samy. Človek ich vidí vedľa seba, zvolí, ktorá ostane, a rozhodne o každom údaji, ktorý sa líši. Zlúčenie je jeden krok Späť. Úvodná osoba prejde na tú, ktorá ostala.
+53. Skúška obrazoviek pri každom texte stráži, či sa na obrazovke neobjaví prázdna hodnota z programu (undefined, null a podobne).
 
 ### Vzhľad (od 0.7.0)
 
@@ -152,7 +161,7 @@ Stav: 0.7.0 so vzhľadom potvrdená. 0.11.0 so skúšobnou rodinou a úpravami r
 | E7 | Export do GEDCOM a PDF (0.10.0) | GEDCOM z aplikácie otvorí iný program s rovnakým počtom osôb. Vydané, iný program neoverený |
 | E8 | Mapa miest z rodokmeňa, otvorenie miesta v navigácii (0.12.0) | Ťuknutie na miesto otvorí navigáciu na správnom mieste. Potvrdené vlastníkom projektu 27.12.2026 |
 | E8b | Historické udalosti na osi, hrob s polohou, oprava mapy (0.13.0) | Počas 1. svetovej vojny žilo zo Skúšobnej rodiny 8 osôb. Skúšobná fotka dá polohu 49.43500, 18.78890. Čaká na skúšku |
-| E9 | Pramene a zlúčenie zdvojených osôb | Posledné rozdiely v úpravách oproti počítaču |
+| E9 | Pramene a zlúčenie zdvojených osôb (0.14.0) | Zápis z mobilu je vidieť v Atavii na počítači pri tých istých údajoch. Druhý Ján Vzorkovský (1897, Čadca) sa nájde so zhodou 90 % a po zlúčení je osôb znova 26. Čaká na skúšku |
 | E10 | Biblický rodokmeň, 1. časť: priama línia Adam až Ježiš s manželkami a súrodencami (časť 10) | Každá osoba má odkaz na verš, Noe má rok 1056 a potopa 1656 od Adama |
 | E11 | Biblický rodokmeň, 2. časť: ostatné osoby vrátane kníh navyše. Pápeži ako samostatný súbor | Až po schválení E10 |
 | Plán | Synchronizácia cez Disk Google (časť 9) | Zmeny z telefónu a tabletu sú po dvoch synchronizáciách v oboch |
@@ -256,7 +265,13 @@ Potvrdené vlastníkom projektu 27.12.2026: čísla skúšky 0.12.0 sedia. Hlás
 
 Aplikácia 0.13.0, overené 27.12.2026: chyba mapy zopakovaná v skúške (starý kód: značka uskočila až o 1 931 bodov, nový: menej než 1,5). 22 skúšok na vymyslenej rodine a celé ovládanie v Chrome, svetlý aj tmavý vzhľad. Poloha zariadenia je v prehliadači náhradná.
 
+Aplikácia 0.14.0, overené 28.12.2026: 25 skúšok na vymyslenej rodine a celé ovládanie v Chrome, svetlý aj tmavý vzhľad, na 4 veľkostiach obrazovky. Zápis pri troch osobách sa opraví aj odstráni naraz, kniha v rodokmeni ostane. Zlúčená osoba má rodičov, partnerov, deti aj fotky, krok späť vráti obe osoby do pôvodného stavu bez rozdielu.
+
+Zistené 28.12.2026: v 0.13.0 mala každá ponuka pod nadpisom cudzie slovo undefined. Opravené v 0.14.0, odvtedy to stráži skúška (pravidlo 53).
+
 Neoverené:
+- otvorenie odkazu na snímku a pridanie snímky zápisu na skutočnom zariadení,
+- zápis z prameňa pridaný v mobile a otvorený v Atavii pre Windows,
 - zistenie polohy zariadenia a povolenie naň na skutočnom zariadení,
 - poloha z fotky vybranej na skutočnom zariadení,
 - načítanie GEDCOM v inom rodokmeňovom programe,
@@ -331,6 +346,7 @@ Po Abrahámovi sa roky zapíšu ako „okolo“ a s menom použitej chronológie
 
 ## 11. História dokumentu
 
+- 0.22 (28.12.2026): rozhodnutie R44, návrhy N7 až N9, pravidlá 49 až 53, etapa E9, verzia 0.14.0.
 - 0.21 (28.12.2026): rozhodnutie R43, rok narodenia Abraháma.
 - 0.20 (28.12.2026): rozhodnutie R42, časť 10 overená v preklade SSV, tabuľka rokov od Adama.
 - 0.19 (28.12.2026): rozhodnutia R40 a R41, etapy E10 a E11, plán biblického rodokmeňa v časti 10.

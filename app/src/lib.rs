@@ -9,10 +9,14 @@ use std::sync::Mutex;
 
 use atavia_core::calendar::anniversaries::Anniversary;
 use atavia_core::calendar::{TreeStatistics, Ymd};
+use atavia_core::media::merge::MergeChoices;
 use atavia_core::media::{MediaEdit, MediaItem};
 use atavia_core::places::gazetteer::CoordinateItem;
 use atavia_core::places::map::MapData;
 use atavia_core::safety::BackupInfo;
+use atavia_core::search::duplicates::DuplicatePair;
+use atavia_core::search::merge_persons::PersonMergePreview;
+use atavia_core::sources::{Citation, RecordGroup, SourceData, SourceInfo, SourceUse};
 use atavia_core::timeline::TimelineData;
 use atavia_core::{EventData, HistoryState, PersonData, Relative, RelativeSource};
 use kniznica::hrob::{Karta, NovyHrob, PolohaFotky};
@@ -213,6 +217,113 @@ fn navrhy_poloh(stav: Stav) -> Result<NavrhyPoloh, Chyba> {
 #[tauri::command(async)]
 fn dopln_polohy(stav: Stav, polohy: Vec<CoordinateItem>) -> Result<Zmeneny, Chyba> {
     zamkni(&stav).dopln_polohy(&polohy)
+}
+
+#[tauri::command(async)]
+fn pramene(stav: Stav) -> Result<Vec<SourceInfo>, Chyba> {
+    zamkni(&stav).pramene()
+}
+
+#[tauri::command(async)]
+fn pouzitia_pramena(stav: Stav, id: i64) -> Result<Vec<SourceUse>, Chyba> {
+    zamkni(&stav).pouzitia_pramena(id)
+}
+
+#[tauri::command(async)]
+fn co_doklada(
+    stav: Stav,
+    osoba: i64,
+    ostatni: Vec<i64>,
+    zapis: Option<i64>,
+) -> Result<Vec<RecordGroup>, Chyba> {
+    zamkni(&stav).co_doklada(osoba, &ostatni, zapis)
+}
+
+#[tauri::command(async)]
+fn uloz_zapis(
+    stav: Stav,
+    osoba: i64,
+    ostatni: Vec<i64>,
+    zapis: Citation,
+    pramen: String,
+    fotky: Vec<NovaFotka>,
+) -> Result<Zmeneny, Chyba> {
+    zamkni(&stav).uloz_zapis(osoba, &ostatni, zapis, &pramen, &fotky)
+}
+
+#[tauri::command(async)]
+fn zmaz_zapis(stav: Stav, osoba: i64, zapis: Citation) -> Result<Zmeneny, Chyba> {
+    zamkni(&stav).zmaz_zapis(osoba, zapis)
+}
+
+#[tauri::command(async)]
+fn uprav_pramen(stav: Stav, id: i64, udaje: SourceData) -> Result<Zmeneny, Chyba> {
+    zamkni(&stav).uprav_pramen(id, &udaje)
+}
+
+#[tauri::command(async)]
+fn zmaz_pramen(stav: Stav, id: i64) -> Result<Zmeneny, Chyba> {
+    zamkni(&stav).zmaz_pramen(id)
+}
+
+#[tauri::command(async)]
+fn spoj_pramene(stav: Stav, ostane: i64, zanikne: i64) -> Result<Zmeneny, Chyba> {
+    zamkni(&stav).spoj_pramene(ostane, zanikne)
+}
+
+#[tauri::command(async)]
+fn zdvojene(stav: Stav) -> Result<Vec<DuplicatePair>, Chyba> {
+    zamkni(&stav).zdvojene()
+}
+
+#[tauri::command(async)]
+fn porovnaj_osoby(stav: Stav, ostane: i64, zanikne: i64) -> Result<PersonMergePreview, Chyba> {
+    zamkni(&stav).porovnaj_osoby(ostane, zanikne)
+}
+
+#[tauri::command(async)]
+fn zluc_osoby(
+    stav: Stav,
+    ostane: i64,
+    zanikne: i64,
+    volby: MergeChoices,
+) -> Result<Zmeneny, Chyba> {
+    zamkni(&stav).zluc_osoby(ostane, zanikne, &volby)
+}
+
+#[tauri::command(async)]
+fn nie_su_totozne(stav: Stav, a: i64, b: i64) -> Result<Zmeneny, Chyba> {
+    zamkni(&stav).nie_su_totozne(a, b)
+}
+
+/// Odkaz zapísaný pri prameni otvorí prehliadač. Iné než webové adresy sa neotvárajú.
+#[tauri::command(async)]
+fn otvor_odkaz(app: tauri::AppHandle, adresa: String) -> Result<(), Chyba> {
+    use tauri_plugin_opener::OpenerExt;
+    let adresa = webova_adresa(&adresa)
+        .ok_or_else(|| Chyba::Ina("Toto nie je webová adresa, nedá sa otvoriť.".into()))?;
+    app.opener()
+        .open_url(adresa, None::<&str>)
+        .map_err(|e| Chyba::Ina(e.to_string()))
+}
+
+/// Adresa s doplneným `https://`; `None`, keď to nie je webová stránka.
+pub fn webova_adresa(text: &str) -> Option<String> {
+    let t = text.trim();
+    let male = t.to_ascii_lowercase();
+    if t.is_empty() || t.contains(char::is_whitespace) || t.contains(char::is_control) {
+        None
+    } else if male.starts_with("https://") || male.starts_with("http://") {
+        Some(t.to_string())
+    } else {
+        let domena = t.split('/').next()?;
+        let (meno, koncovka) = domena.rsplit_once('.')?;
+        let ok = !meno.is_empty()
+            && !domena.contains(':')
+            && koncovka.len() > 1
+            && koncovka.chars().all(|z| z.is_ascii_alphabetic());
+        ok.then(|| format!("https://{t}"))
+    }
 }
 
 /// Stránka s licenciou mapy, žiadajú to pravidlá OpenStreetMap.
@@ -543,6 +654,19 @@ pub fn run() {
             dopln_polohy,
             naviguj,
             zdroj_mapy,
+            otvor_odkaz,
+            pramene,
+            pouzitia_pramena,
+            co_doklada,
+            uloz_zapis,
+            zmaz_zapis,
+            uprav_pramen,
+            zmaz_pramen,
+            spoj_pramene,
+            zdvojene,
+            porovnaj_osoby,
+            zluc_osoby,
+            nie_su_totozne,
             zmaz_osobu,
             porovnaj,
             nahrad,

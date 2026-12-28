@@ -232,8 +232,8 @@ function ukazFotku(k, i) {
   $("prehliadac").replaceChildren(
     p("div", { class: "lista" },
       p("button", { class: "ikona", "aria-label": "Zavrieť fotku", klik: () => history.back() }, ikona("zavri")),
-      sipka(-1, "vlavo", "Predošlá fotka"), p("span", {}, `${i + 1} z ${k.media.length}`), sipka(1, "vpravo", "Ďalšia fotka"),
-      p("button", { class: "ikona", "aria-label": "Ponuka fotky", disabled: k.locked, klik: () => ponukaFotky(k, i) }, ikona("ponuka"))),
+      ...(k.media.length > 1 ? [sipka(-1, "vlavo", "Predošlá fotka"), p("span", {}, `${i + 1} z ${k.media.length}`), sipka(1, "vpravo", "Ďalšia fotka")] : [p("span", {})]),
+      ...(k.locked ? [] : [p("button", { class: "ikona", "aria-label": "Ponuka fotky", klik: () => ponukaFotky(k, i) }, ikona("ponuka"))])),
     plocha,
     p("div", { class: "popis" }, p("b", {}, m.title || "Bez popisu"), m.year && p("small", {}, m.year), m.comment && p("div", {}, m.comment)));
   if (!jeObrazok(m)) {
@@ -245,8 +245,16 @@ function ukazFotku(k, i) {
   nacitajObrazok(obrazok(m.id)).then((img) => {
     if (!plocha.isConnected) return;
     img.alt = m.title;
-    plocha.append(img);
-    plochaFotky(plocha, img, { potiahnute: inam });
+    if (!m.ramik) {
+      plocha.append(img);
+      return void plochaFotky(plocha, img, { potiahnute: inam });
+    }
+    // označená časť snímky: kde na strane matriky zápis je
+    const [w, h] = [img.naturalWidth, img.naturalHeight];
+    const cast = p("i", { style: `left:${m.ramik.left / 1e4}%;top:${m.ramik.top / 1e4}%;width:${m.ramik.width / 1e4}%;height:${m.ramik.height / 1e4}%;border-width:${Math.max(w, h) / 130}px` });
+    const obal = p("div", { class: "s-ramikom", style: `width:${w}px;height:${h}px` }, img, cast);
+    plocha.append(obal);
+    plocha2D(plocha, obal, w, h, { potiahnute: inam });
   }, () => plocha.append(p("p", { class: "chyba-fotky" }, "Obrázok sa nedá zobraziť.")));
 }
 

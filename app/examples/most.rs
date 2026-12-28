@@ -88,6 +88,29 @@ fn main() {
                 &z(&u["hrob"]),
                 z(&u["fotka"]),
             )),
+            "pramene" => von(k.pramene()),
+            "pouzitia_pramena" => von(k.pouzitia_pramena(cislo("id"))),
+            "co_doklada" => {
+                von(k.co_doklada(cislo("osoba"), &z::<Vec<_>>(&u["ostatni"]), z(&u["zapis"])))
+            }
+            "uloz_zapis" => von(k.uloz_zapis(
+                cislo("osoba"),
+                &z::<Vec<_>>(&u["ostatni"]),
+                z(&u["zapis"]),
+                u["pramen"].as_str().unwrap(),
+                &z::<Vec<_>>(&u["fotky"]),
+            )),
+            "zmaz_zapis" => von(k.zmaz_zapis(cislo("osoba"), z(&u["zapis"]))),
+            "uprav_pramen" => von(k.uprav_pramen(cislo("id"), &z(&u["udaje"]))),
+            "zmaz_pramen" => von(k.zmaz_pramen(cislo("id"))),
+            "spoj_pramene" => von(k.spoj_pramene(cislo("ostane"), cislo("zanikne"))),
+            "zdvojene" => von(k.zdvojene()),
+            "porovnaj_osoby" => von(k.porovnaj_osoby(cislo("ostane"), cislo("zanikne"))),
+            "zluc_osoby" => von(k.zluc_osoby(cislo("ostane"), cislo("zanikne"), &z(&u["volby"]))),
+            "nie_su_totozne" => von(k.nie_su_totozne(cislo("a"), cislo("b"))),
+            "otvor_odkaz" => {
+                json!({ "ok": rodokmen_lib::webova_adresa(u["adresa"].as_str().unwrap()) })
+            }
             "skupiny" => von(k.skupiny()),
             "podklad" => von(k.podklad()),
             "vlastne_udaje" => von(k.vlastne_udaje()),

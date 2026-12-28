@@ -33,9 +33,14 @@ async function spusti(rozmer, subor = vzorka) {
   s.on("console", (m) => m.type() === "error" && chyby.push(m.text()));
   await s.exposeFunction("__volaj", volaj);
   await s.addInitScript(() => {
+    // na obrazovke sa nikdy nesmie objaviť prázdna hodnota z programu
+    new MutationObserver((zmeny) => { for (const z of zmeny) for (const n of z.addedNodes) {
+      const chod = document.createTreeWalker(n, NodeFilter.SHOW_TEXT);
+      for (let t = n.nodeType === 3 ? n : chod.nextNode(); t; t = n.nodeType === 3 ? null : chod.nextNode()) if (/\b(undefined|null|NaN)\b|^(true|false)$|\[object/.test(t.data) && !t.parentElement?.closest("script, style, .licencie")) console.error(`cudzí text na obrazovke: ${t.data.slice(0, 80)}`);
+    } }).observe(document, { childList: true, subtree: true });
     window.__TAURI__ = {
       core: {
-        invoke: async (p, u) => { const r = await window.__volaj(p, u); if ("chyba" in r) throw r.chyba; if (p === "naviguj") window.__otvorene = r.ok; return r.ok; },
+        invoke: async (p, u) => { const r = await window.__volaj(p, u); if ("chyba" in r) throw r.chyba; if (p === "naviguj" || p === "otvor_odkaz") window.__otvorene = r.ok; return r.ok; },
         convertFileSrc: (c, protokol) => `http://app.test/${protokol ?? "media"}/${c}`,
       },
       app: { getVersion: async () => "skúška" },
@@ -845,7 +850,7 @@ async function karta() {
     assert.ok(await s.evaluate(() => { const l = document.querySelector("#karta .lista"); return l.scrollWidth <= l.clientWidth + 1; }), "ikony sa zmestia");
     // skok na každú časť: jej nadpis je hneď pod hlavičkou, okrem konca karty
     const casti = await s.locator(".casti button").allTextContents();
-    assert.deepEqual(casti, ["Rodičia", "Súrodenci", "Partneri a deti", "Život", "Údaje", "Poznámky", "Fotky"].filter((c) => casti.includes(c)));
+    assert.deepEqual(casti, ["Rodičia", "Súrodenci", "Partneri a deti", "Život", "Údaje", "Poznámky", "Pramene", "Fotky"].filter((c) => casti.includes(c)));
     assert.ok(casti.length >= 6);
     for (const c of casti) {
       await s.locator(".casti").getByRole("button", { name: c }).click();
@@ -895,6 +900,7 @@ async function karta() {
     // krok späť z ponuky vo výsuvnom zozname zoznam nechá otvorený
     await tuk(s, "Zoznam osôb");
     await s.locator("#ponuka").click();
+    await s.locator("#okno .moznosti").waitFor();
     await s.mouse.click(5, 5);
     await s.locator("#okno").waitFor({ state: "hidden" });
     assert.ok(await panel.isVisible());
@@ -1062,6 +1068,8 @@ async function vystupy() {
   const { ok: pridany } = await volaj("pridaj_pribuzneho", { osoba: 161, vztah: { child: { family: (await volaj("karta", { id: 161 })).ok.unions[0].family_id } }, lenJemu: false,
     zdroj: { new: await s.evaluate(() => { const u = novaOsoba("Female", "Žijúca"); u.names[0].given = "Ľubica"; u.living = true; u.events.push({ ...prazdnaUdalost("birth"), date: "7.8.1977" }); return u; }) } });
   assert.ok(pridany);
+  const narodenie = (await volaj("co_doklada", { osoba: 161, ostatni: [], zapis: null })).ok[0].items.find((i) => i.kind === "birth").event;
+  await volaj("uloz_zapis", { osoba: 161, ostatni: [], pramen: "Zbraslavská kronika", fotky: [], zapis: { page: "kniha II, kap. 7", link: [{ event: narodenie, person: null }] } });
   await s.evaluate(async () => { await ukazOsobu(161); });
 
   await vRodokmeni(s, /^Export do GEDCOM/);
@@ -1070,6 +1078,7 @@ async function vystupy() {
   let ged = readFileSync(`${von}.ged`, "utf8");
   assert.equal(ged.match(/^0 @.*@ INDI/gm).length, 306);
   assert.ok(ged.includes("Ľubica") && !ged.includes("1977"));
+  assert.ok(ged.includes("3 PAGE kniha II, kap. 7") && ged.includes("1 TITL Zbraslavská kronika"), "prameň je aj v GEDCOM");
   await vRodokmeni(s, /^Export do GEDCOM/);
   await okno.getByLabel("Skryť údaje žijúcich osôb").uncheck();
   await uloz(/^GEDCOM je uložený/);
@@ -1083,7 +1092,7 @@ async function vystupy() {
   await uloz("PDF je uložené");
   let t = pdf("karta");
   assert.deepEqual(strana(), [210, 297]);
-  for (const x of ["Karel IV. Lucemburský", "Eliška Přemyslovna", "Ľubica Žijúca", "Rodičia", "Súrodenci", "Poznámky", "Fotky", "† 29.11.1378"]) assert.ok(t.includes(x), `v PDF chýba: ${x}`);
+  for (const x of ["Karel IV. Lucemburský", "Eliška Přemyslovna", "Ľubica Žijúca", "Rodičia", "Súrodenci", "Poznámky", "Pramene", "Zbraslavská kronika", "kniha II, kap. 7", "Dokladá: Narodenie", "Fotky", "† 29.11.1378"]) assert.ok(t.includes(x), `v PDF chýba: ${x}`);
   assert.ok(!t.includes("1977"), "dátum žijúcej osoby je skrytý");
   await zatvorPanel();
   await ukon(s, /^Karta do PDF/);
@@ -1143,7 +1152,7 @@ const MERANIE = () => {
   return { male: [...new Set(male)], kontrast: [...new Set(kontrast)], orez: [...new Set(orez)], preteka: document.documentElement.scrollWidth > innerWidth ? ["stránka"] : [] };
 };
 async function audit(meno, rozmer) {
-  const { s, chyby, koniec } = await spusti(rozmer, SKUSOBNA);
+  const { s, volaj, chyby, koniec } = await spusti(rozmer, SKUSOBNA);
   const siroky = rozmer.width >= 840;
   const nalezy = [];
   const zaber = async (n) => {
@@ -1172,9 +1181,19 @@ async function audit(meno, rozmer) {
   if (!siroky) { await tuk(s, "Zoznam osôb"); await zaber("15-panel"); await s.goBack(); await s.waitForTimeout(300); await tuk(s, "Späť na zoznam"); }
   await otvor("jozef"); await zaber("16-zamknuta");
   if (!siroky) await tuk(s, "Späť na zoznam");
-  await s.locator("#prehlady").click(); await zaber("17-vyrocia"); await tuk(s, "Časová os"); await zaber("18-os"); await tuk(s, "Mapa"); await zaber("22-mapa"); await tuk(s, "Štatistiky"); await zaber("19-stat"); await tuk(s, "Späť"); await s.waitForTimeout(300);
+  await s.locator("#prehlady").click(); await zaber("17-vyrocia"); await tuk(s, "Časová os"); await zaber("18-os"); await tuk(s, "Mapa"); await zaber("22-mapa"); await tuk(s, "Štatistiky"); await zaber("19-stat"); await s.locator("#prehlad .casti").getByText("Pramene").click(); await zaber("23-pramene"); await tuk(s, "Zdvojené osoby"); await zaber("24-zdvojene"); await tuk(s, "Späť"); await s.waitForTimeout(300);
   await s.locator("#ponuka").click(); await s.locator("#okno").getByRole("button", { name: /^Nastavenia/ }).click(); await zaber("20-nastavenia"); await s.goBack(); await s.waitForTimeout(300);
   await s.locator("#ponuka").click(); await s.locator("#okno").getByRole("button", { name: /^Iný rodokmeň/ }).click(); await zaber("21-rodokmene");
+  // zápis z prameňa a zlúčenie: formuláre aj okno so zápisom
+  await s.locator(".strom .otvor").first().click(); await nadpis(s).waitFor();
+  const [a, b] = (await volaj("otvor", { id: 1, heslo: null })).ok.osoby.filter((o) => o.given === "Ján" || o.given === "Ondrej").map((o) => o.id);
+  const doklad = (await volaj("co_doklada", { osoba: a, ostatni: [], zapis: null })).ok[0].items.slice(0, 2).map((i) => ({ event: i.event, person: i.event ? null : a }));
+  await volaj("uloz_zapis", { osoba: a, ostatni: [], pramen: "Matrika narodených 1890–1905, Čadca, zväzok XIX", fotky: [], zapis: { page: "str. 48, č. 112", url: "https://www.familysearch.org/ark:/61903/3:1:SK", note: "Joannes, otec Jozef", link: doklad } });
+  await s.evaluate((id) => prejdi(id), a); await s.locator(".zapis").waitFor(); await s.locator(".zapis").scrollIntoViewIfNeeded(); await zaber("25-pramene-na-karte");
+  await s.locator(".zapis").click(); await text(s, "Prepis alebo poznámka"); await zaber("26-zapis"); await tuk(s, "Upraviť zápis"); await s.getByLabel("Kniha alebo listina").waitFor(); await zaber("27-zapis-formular");
+  await s.locator("#karta").evaluate((e) => e.scrollTo(0, 1e6)); await zaber("28-zapis-dole"); await tuk(s, "Zrušiť úpravu"); await s.waitForTimeout(300);
+  await s.evaluate(([a, b]) => otvorZlucenie(a, b, true), [a, b]); await s.locator(".porovnanie").waitFor(); await zaber("29-zlucenie");
+  await s.locator("#karta").evaluate((e) => e.scrollTo(0, 1e6)); await zaber("30-zlucenie-dole"); await tuk(s, "Zrušiť úpravu");
   assert.deepEqual(chyby, []);
   assert.deepEqual(nalezy, []);
   await koniec();
@@ -1417,6 +1436,287 @@ async function hrob() {
   }
 }
 
+/** Pramene: zápis pri viacerých osobách, snímka, oprava, odstránenie, prehľad kníh. */
+async function pramene() {
+  for (const [meno, rozmer] of [["telefon", { width: 412, height: 892 }], ["tablet", { width: 1280, height: 800 }]]) {
+    const { s, volaj, chyby, koniec } = await spusti(rozmer, SKUSOBNA);
+    const foto = async (m) => { await s.waitForTimeout(250); await s.screenshot({ path: join(snimky, `pramene-${meno}-${m}.png`) }); };
+    await tuk(s, "Otvoriť súbor");
+    await nadpis(s).waitFor();
+    const jan = (await volaj("otvor", { id: 1, heslo: null })).ok.osoby.find((o) => o.given === "Ján" && o.surname === "Vzorkovský").id;
+    const naJana = async () => { await s.evaluate((id) => prejdi(id), jan); await s.waitForFunction(() => document.querySelector("#karta h1")?.textContent.includes("Ján")); };
+    await naJana();
+    const pred = (await volaj("karta", { id: jan })).ok;
+    await tuk(s, "Pridať zápis z prameňa");
+    // prázdny zápis a zápis bez údaja neprejdú
+    await tuk(s, "Uložiť");
+    await text(s, "Zápis je prázdny");
+    await tuk(s, "Rozumiem");
+    await s.getByLabel("Kniha alebo listina").fill("Matrika N 1890–1905, Čadca");
+    await s.getByLabel("Strana, číslo zápisu").fill("str. 48, č. 112");
+    await s.getByLabel("Odkaz na snímku").fill("www.familysearch.org/ark:/61903/3:1:SK");
+    await s.getByLabel("Prepis alebo poznámka").fill("Joannes, otec Jozef, roľník\nkmotor Juraj Vzorka");
+    await foto("formular");
+    await tuk(s, "Uložiť");
+    await text(s, "Čo zápis dokladá?");
+    await tuk(s, "Rozumiem");
+    await s.getByLabel(/^Narodenie/).filter({ visible: true }).first().check();
+    // otec je v rodokmeni zamknutý? potom sa zaškrtnúť nedá; matka áno
+    const [otec, matka] = [pred.parents[0]?.father, pred.parents[0]?.mother];
+    if (matka) {
+      await s.locator("#formular summary", { hasText: matka.name }).click();
+      await s.locator("#formular details", { hasText: matka.name }).getByLabel("Údaje o osobe").check();
+    }
+    assert.equal(await s.locator("#formular details").count(), [otec, matka].filter(Boolean).length);
+    // iná osoba cez hľadanie
+    await tuk(s, "Iná osoba");
+    await s.locator("#okno").getByLabel(/^Hľadať/).fill("tomas");
+    await foto("ina-osoba");
+    await s.locator("#okno .osoba").first().click();
+    await s.locator("#formular details", { hasText: "Tomáš" }).getByLabel("Údaje o osobe").check();
+    await s.locator("#formular h2", { hasText: "Čo zápis dokladá" }).scrollIntoViewIfNeeded();
+    await foto("co-doklada");
+    // snímka z galérie
+    await tuk(s, "Pridať snímku");
+    const [vyber] = await Promise.all([s.waitForEvent("filechooser"), tuk(s, "Z galérie")]);
+    await vyber.setFiles(join(VZORKY, "obrazky/dom.jpg"));
+    await s.locator(".snimky img").waitFor();
+    await s.locator(".snimky").scrollIntoViewIfNeeded();
+    await foto("snimka");
+    await tuk(s, "Uložiť");
+    await s.locator(".zapis").waitFor();
+    await s.locator(".zapis").scrollIntoViewIfNeeded();
+    await foto("karta");
+    const pocet = 2 + !!matka;
+    await text(s, `Dokladá: Narodenie a ${pocet - 1} ${pocet === 2 ? "ďalší údaj" : "ďalšie údaje"}`);
+    let po = (await volaj("karta", { id: jan })).ok;
+    const zapis = po.events.find((u) => u.kind === "birth").citations[0];
+    assert.deepEqual([zapis.page, zapis.images.length, zapis.shared], ["str. 48, č. 112", 1, pocet - 1]);
+    // všetko ostatné na osobe ostalo, ako bolo
+    const bez = (k) => k.events.map((u) => ({ ...u, citations: [] }));
+    assert.deepEqual([bez(po), po.names, po.notes, po.attributes, po.media.length], [bez(pred), pred.names, pred.notes, pred.attributes, pred.media.length]);
+    // z údaja rovno k zápisu, odkaz do prehliadača a snímka na celú obrazovku
+    await tuk(s, "1 prameň");
+    await text(s, "Prepis alebo poznámka");
+    await foto("zapis");
+    await s.locator("#okno .sikmy").click();
+    await s.waitForFunction(() => window.__otvorene === "https://www.familysearch.org/ark:/61903/3:1:SK");
+    await tuk(s, "Snímka 1");
+    await s.locator("#prehliadac .platno img").waitFor();
+    await foto("snimka-cela");
+    await s.goBack();
+    await s.locator("#prehliadac").waitFor({ state: "hidden" });
+    // úprava osoby zápis nestratí
+    await tuk(s, "Upraviť osobu");
+    await s.getByLabel("Titul pred").fill("Ing.");
+    await tuk(s, "Uložiť");
+    await text(s, /Ing\. Ján/);
+    assert.equal((await volaj("karta", { id: jan })).ok.events.find((u) => u.kind === "birth").citations.length, 1);
+    // oprava platí všade; rozpísaná úprava sa pri Späť spýta
+    await s.locator(".zapis").click();
+    await tuk(s, "Upraviť zápis");
+    assert.ok(await s.getByLabel(/^Narodenie/).filter({ visible: true }).first().isChecked());
+    await s.getByLabel("Strana, číslo zápisu").fill("str. 49");
+    await s.goBack();
+    await text(s, "Zahodiť rozpísané zmeny?");
+    await tuk(s, "Pokračovať v písaní");
+    await tuk(s, "Uložiť");
+    await text(s, "str. 49");
+    // vyznačená časť snímky (z počítača) sa ukáže
+    po = (await volaj("karta", { id: jan })).ok;
+    const c = po.events.find((u) => u.kind === "birth").citations[0];
+    await volaj("uloz_zapis", { osoba: jan, ostatni: [], pramen: "Matrika N 1890–1905, Čadca", fotky: [], zapis: { ...c, frames: [{ media: c.images[0], left: 250000, top: 500000, width: 500000, height: 250000 }] } });
+    await s.evaluate((id) => ukazOsobu(id), jan);
+    await s.waitForFunction(() => kartaOsoby.events.some((u) => u.citations[0]?.frames.length));
+    await s.locator(".zapis").click();
+    await tuk(s, "Snímka 1");
+    await s.locator(".s-ramikom img").waitFor();
+    const pomer = await s.evaluate(() => { const [o, r] = [".s-ramikom img", ".s-ramikom i"].map((x) => document.querySelector(x).getBoundingClientRect()); return [(r.left - o.left) / o.width, (r.top - o.top) / o.height, r.width / o.width, r.height / o.height].map((x) => Math.round(x * 100)); });
+    assert.deepEqual(pomer, [25, 50, 50, 25]);
+    await foto("ramik");
+    await s.goBack();
+    await s.locator("#prehliadac").waitFor({ state: "hidden" });
+    // druhý zápis pri rovnakom údaji: údaj ponúkne výber; kniha z ponuky
+    await tuk(s, "Pridať zápis z prameňa");
+    await s.getByLabel("Kniha alebo listina").waitFor();
+    assert.deepEqual(await s.locator("#pramene option").evaluateAll((e) => e.map((x) => x.value)), ["Matrika N 1890–1905, Čadca"]);
+    await s.getByLabel("Kniha alebo listina").fill("Rodný list");
+    await s.getByLabel(/^Narodenie/).filter({ visible: true }).first().check();
+    await tuk(s, "Uložiť");
+    await tuk(s, "2 pramene");
+    await s.locator("#okno").getByRole("button", { name: /^Rodný list/ }).click();
+    await text(s, /^Ján Vzorkovský: Narodenie/).catch(() => text(s, /Narodenie/));
+    await tuk(s, "Zavrieť");
+    // prehľad prameňov: kniha, jej zápisy, úprava a zlúčenie
+    if (meno === "telefon") await tuk(s, "Zoznam osôb");
+    await s.locator("#prehlady").click();
+    await s.locator("#prehlad .casti").getByText("Pramene").click();
+    await s.locator("#prehlad .pocet", { hasText: "2 pramene" }).waitFor();
+    await foto("prehlad");
+    await s.locator("#prehlad .zapis", { hasText: "Matrika" }).click();
+    await s.locator(".zaznam").waitFor();
+    assert.equal(await s.locator(".zaznam").count(), 1);
+    assert.equal(await s.locator(".zaznam .meno-odkaz").count(), pocet);
+    await foto("pramen");
+    await tuk(s, "Upraviť prameň");
+    await s.getByLabel("Archív").fill("Štátny archív v Žiline, pobočka Čadca");
+    await s.goBack();
+    await text(s, "Zahodiť rozpísané zmeny?");
+    await tuk(s, "Pokračovať v písaní");
+    await tuk(s, "Uložiť");
+    await s.locator(".pramen .udaj", { hasText: "Štátny archív v Žiline" }).waitFor();
+    // meno vedie na kartu a Späť vráti prameň
+    await s.locator(".zaznam .meno-odkaz", { hasText: "Ján" }).click();
+    await s.waitForFunction(() => document.querySelector("#karta h1")?.textContent.includes("Ján") && document.querySelector("#prehlad").hidden);
+    await s.goBack();
+    await s.locator(".zaznam").waitFor();
+    await tuk(s, "Ponuka prameňa");
+    await foto("ponuka-pramena");
+    await s.locator("#okno").getByRole("button", { name: /^Zlúčiť s iným/ }).click();
+    await s.locator("#okno").getByRole("button", { name: /^Rodný list/ }).click();
+    await s.locator(".pramen h2", { hasText: "Rodný list" }).waitFor();
+    assert.equal(await s.locator(".zaznam").count(), 2);
+    assert.equal(await s.locator(".pramen .udaj", { hasText: "Štátny archív" }).count(), 1, "archív sa doplnil");
+    // krok späť z ozveny vráti obe knihy
+    await s.locator("#ozvena button").click();
+    await s.waitForFunction(() => document.querySelectorAll(".zaznam").length === 1);
+    await s.goBack();
+    await s.locator("#prehlad .pocet", { hasText: "2 pramene" }).waitFor();
+    await s.goBack();
+    await s.locator("#prehlad").waitFor({ state: "hidden" });
+    // odstránenie zápisu z karty: kniha ostane, údaj ostane
+    await s.locator(".zapis", { hasText: "Matrika" }).click();
+    await tuk(s, "Upraviť zápis");
+    await tuk(s, "Odstrániť zápis");
+    await text(s, `Zmizne pri všetkých údajoch, ktoré dokladá (${pocet})`);
+    await tuk(s, "Odstrániť");
+    await s.waitForFunction(() => document.querySelectorAll(".zapis").length === 1);
+    po = (await volaj("karta", { id: jan })).ok;
+    assert.deepEqual(bez(po).find((u) => u.kind === "birth"), bez(pred).find((u) => u.kind === "birth"));
+    const knihy = (await volaj("pramene")).ok;
+    assert.deepEqual(knihy.map((x) => [x.title, x.records]).sort(), [["Matrika N 1890–1905, Čadca", 0], ["Rodný list", 1]]);
+    // odstránenie celej knihy
+    if (meno === "telefon") await tuk(s, "Zoznam osôb");
+    await s.locator("#prehlady").click();
+    await s.locator("#prehlad .zapis", { hasText: "Rodný list" }).click();
+    await tuk(s, "Ponuka prameňa");
+    await s.locator("#okno").getByRole("button", { name: "Odstrániť prameň" }).click();
+    await tuk(s, "Odstrániť");
+    await s.locator("#prehlad .pocet", { hasText: "1 prameň" }).waitFor();
+    assert.equal((await volaj("karta", { id: jan })).ok.events.find((u) => u.kind === "birth").citations.length, 0);
+    assert.deepEqual(chyby, []);
+    await koniec();
+  }
+}
+
+/** Zdvojené osoby: ponuka dvojíc, výmena strán, voľba údajov, krok späť, zamknutá osoba, zlúčenie z karty. */
+async function zdvojene() {
+  for (const [meno, rozmer] of [["telefon", { width: 412, height: 892 }], ["tablet", { width: 1280, height: 800 }]]) {
+    const { s, volaj, chyby, koniec } = await spusti(rozmer, SKUSOBNA);
+    const foto = async (m) => { await s.waitForTimeout(250); await s.screenshot({ path: join(snimky, `zdvojene-${meno}-${m}.png`) }); };
+    await tuk(s, "Otvoriť súbor");
+    await nadpis(s).waitFor();
+    const jan = (await volaj("otvor", { id: 1, heslo: null })).ok.osoby.find((o) => o.given === "Ján" && o.surname === "Vzorkovský").id;
+    const pred = (await volaj("karta", { id: jan })).ok;
+    const [rok] = pred.events.find((u) => u.kind === "birth").date.match(/\d{4}/);
+    const naZdvojene = async () => {
+      if (!(await s.locator("#prehlady").isVisible())) await tuk(s, "Zoznam osôb");
+      await s.locator("#prehlady").click();
+      await tuk(s, "Zdvojené osoby");
+    };
+    await naZdvojene();
+    await text(s, "Nikto nevyzerá zapísaný dvakrát.");
+    assert.ok(await s.evaluate(() => { const z = document.querySelector("#prehlad .casti [aria-current]").getBoundingClientRect(); return z.left >= 0 && z.right <= innerWidth + 1; }), "zvolenú záložku vidieť");
+    await tuk(s, "Späť");
+    // druhý Ján, pridaný cez ponuku
+    await vRodokmeni(s, /^Pridať osobu bez väzby/);
+    await s.getByLabel("Meno", { exact: true }).fill("Ján");
+    await s.getByLabel("Priezvisko", { exact: true }).fill("Vzorkovský");
+    await s.locator("#formular section", { hasText: "Narodenie" }).getByLabel(/^Dátum/).fill(rok);
+    await s.locator("#formular section", { hasText: "Narodenie" }).getByLabel("Miesto").first().fill("Bratislava");
+    await s.getByLabel("Pridať udalosť").selectOption("education");
+    await s.getByLabel("Vzdelanie", { exact: true }).last().fill("Kováčsky učeň");
+    await tuk(s, "Uložiť");
+    await s.waitForFunction(() => document.querySelector("#karta h1")?.textContent.includes("Ján"));
+    const druhy = await s.evaluate(() => otvorena);
+    assert.notEqual(druhy, jan);
+    await naZdvojene();
+    await text(s, "1 dvojica na posúdenie");
+    await foto("zoznam");
+    await s.locator(".dvojnici").click();
+    await s.locator(".porovnanie").waitFor();
+    await foto("porovnanie");
+    // Späť bez zmeny sa nepýta a vráti zoznam dvojíc
+    await s.goBack();
+    await s.locator(".dvojnici").click();
+    await s.locator(".porovnanie").waitFor();
+    assert.equal(await s.evaluate(() => document.querySelector(".strana[aria-pressed=true] small").textContent), "ostane");
+    // výmena strán a späť
+    const [ostava, zanika] = [s.locator('.strana[aria-pressed="true"]'), s.locator('.strana[aria-pressed="false"]')];
+    const vlavo = await ostava.textContent();
+    await zanika.click();
+    await s.waitForFunction((t) => document.querySelector(".strana[aria-pressed=true]").textContent !== t || true, vlavo);
+    await s.waitForTimeout(300);
+    await zanika.click();
+    await s.waitForTimeout(300);
+    // miesto narodenia prevezmeme z druhého zápisu
+    const miesto = s.locator(".rozdiel", { hasText: "Bratislava" });
+    await miesto.getByLabel("Bratislava").check();
+    await miesto.scrollIntoViewIfNeeded();
+    await foto("rozdiely");
+    await tuk(s, "Zlúčiť");
+    await s.waitForFunction((id) => otvorena === id && document.querySelector("#prehlad").hidden, jan);
+    await text(s, "Kováčsky učeň");
+    await foto("po-zluceni");
+    let po = (await volaj("karta", { id: jan })).ok;
+    assert.equal(po.events.find((u) => u.kind === "birth").place, "Bratislava");
+    assert.equal(po.events.find((u) => u.kind === "birth").date, pred.events.find((u) => u.kind === "birth").date, "presnejší dátum ostal");
+    assert.deepEqual([po.parents.length, po.unions.length, po.media.length], [pred.parents.length, pred.unions.length, pred.media.length]);
+    assert.ok("chyba" in (await volaj("karta", { id: druhy })), "druhý zápis zanikol");
+    // Späť zo zlúčenej osoby je zoznam dvojíc, teraz prázdny
+    await s.goBack();
+    await text(s, "Nikto nevyzerá zapísaný dvakrát.");
+    // krok späť vráti obe osoby
+    await volaj("krok", { spat: true }).then(({ ok }) => s.evaluate((z) => { prevezmi(z); return ukazPrehlad(); }, ok));
+    await text(s, "1 dvojica na posúdenie");
+    assert.deepEqual((await volaj("karta", { id: jan })).ok, pred);
+    // zamknutá osoba: porovnať sa dá, zlúčiť nie
+    await volaj("zamkni_osobu", { id: druhy, zamknuta: true });
+    await s.locator(".dvojnici").click();
+    await text(s, /^Zamknutá osoba: Ján/);
+    await foto("zamknuta");
+    await tuk(s, "Zlúčiť");
+    await text(s, "Osoba je zamknutá");
+    await tuk(s, "Rozumiem");
+    await volaj("zamkni_osobu", { id: druhy, zamknuta: false });
+    // nie sú totožné: dvojica zmizne
+    await tuk(s, "Nie sú totožné");
+    await text(s, "Nikto nevyzerá zapísaný dvakrát.");
+    await tuk(s, "Späť");
+    // z karty osoby sa dajú zlúčiť aj tak
+    await s.evaluate((id) => prejdi(id), druhy);
+    await s.waitForFunction((id) => otvorena === id, druhy);
+    await ukon(s, /^Zlúčiť s inou osobou/);
+    await s.locator("#okno .osoba").first().waitFor();
+    await foto("s-kym");
+    assert.match(await s.locator("#okno .osoba").first().textContent(), /Ján/);
+    await s.locator("#okno").getByLabel(/^Hľadať/).fill("vzorkovsky jan");
+    await s.locator("#okno .osoba").first().click();
+    await s.locator(".porovnanie").waitFor();
+    assert.equal(await s.getByRole("button", { name: "Nie sú totožné" }).count(), 0);
+    await zanika.click(); // ostane pôvodný Ján, otvorená osoba zanikne
+    await s.waitForTimeout(300);
+    await tuk(s, "Zlúčiť");
+    await s.waitForFunction((id) => otvorena === id, jan);
+    assert.equal((await volaj("karta", { id: jan })).ok.unions.length, pred.unions.length);
+    await s.goBack(); // zaniknutá osoba sa v histórii preskočí
+    await s.waitForTimeout(400);
+    assert.notEqual(await s.evaluate(() => otvorena), druhy);
+    assert.deepEqual(chyby, []);
+    await koniec();
+  }
+}
+
 /** Historické udalosti na osi: rozloženie popisov, kto vtedy žil, vypnutie, vlastné udalosti zo súboru. */
 async function dejiny() {
   for (const [meno, rozmer] of [["telefon", { width: 412, height: 892 }], ["tablet", { width: 1280, height: 800 }]]) {
@@ -1486,6 +1786,10 @@ async function dejiny() {
   }
 }
 
+await pramene();
+console.log("pramene v poriadku");
+await zdvojene();
+console.log("zdvojené osoby v poriadku");
 await hrob();
 console.log("hrob v poriadku");
 await dejiny();

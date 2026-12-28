@@ -62,7 +62,7 @@ function vyberMoznost(nadpis, moznosti, uvod) {
     const d = $("okno");
     let vybrane = null;
     d.replaceChildren(p("div", { class: "hlava-okna" }, p("h2", {}, nadpis),
-      p("button", { class: "ikona", "aria-label": "Zrušiť", klik: () => d.close() }, ikona("zavri"))), uvod && p("p", {}, uvod), p("div", { class: `moznosti ${moznosti.length > 6 || moznosti.some((m) => m.trieda === "pol") ? "husto" : ""}` },
+      p("button", { class: "ikona", "aria-label": "Zrušiť", klik: () => d.close() }, ikona("zavri"))), uvod ? p("p", {}, uvod) : "", p("div", { class: `moznosti ${moznosti.length > 6 || moznosti.some((m) => m.trieda === "pol") ? "husto" : ""}` },
       moznosti.map((m, i) => {
         const { text, popis, vypnute, ikona: znak, trieda = "" } = typeof m === "string" ? { text: m } : m;
         return p("button", { class: `tlacidlo ${trieda}`, disabled: !!vypnute, klik: () => { vybrane = i; d.close(); } },
@@ -483,12 +483,17 @@ function udalostText(u) {
 /** Miesto pochovania, ktoré je hrobom, má vlastnú časť; pri pohrebe ostane dátum a zvyšok. */
 const udalostiNaKarte = (k) => !k.hrob ? k.events : k.events.map((u) => (u.kind === "burial" ? { ...u, place: "" } : u))
   .filter((u) => u.kind !== "burial" || u.date || u.description || u.details.length || u.unverified || u.citations.length);
-/** Na karte sa miesto dá ťuknúť: navigácia alebo mapa. */
+/** Na karte sa miesto dá ťuknúť: navigácia alebo mapa. Rovnako prameň: celý zápis. */
 function udalost(u) {
-  const [nazov, text] = udalostText(u);
+  const odkaz = (text, klik) => p("button", { type: "button", class: "text-odkaz", klik }, text);
+  const n = u.citations.length;
+  const zapisy = n > 0 && odkaz(tvar(n, "prameň", "pramene", "prameňov"), () => zapisyUdaja(u.citations));
+  const [nazov, vsetko] = udalostText({ ...u, citations: [] });
+  const text = n && vsetko === "bez podrobností" ? "" : vsetko;
   const zaciatok = u.date ? `${u.date}, ` : "";
-  if (!u.place || !text.startsWith(zaciatok + u.place)) return udaj(nazov, text);
-  return udaj(nazov, zaciatok, p("button", { type: "button", class: "text-odkaz", klik: () => ponukaMiesta(u.place) }, u.place), text.slice((zaciatok + u.place).length));
+  const zvysok = !u.place || !text.startsWith(zaciatok + u.place) ? [text]
+    : [zaciatok, odkaz(u.place, () => ponukaMiesta(u.place)), text.slice((zaciatok + u.place).length)];
+  return udaj(nazov, ...[...zvysok, zapisy && text && "\n", zapisy].filter(Boolean));
 }
 function nazovUdaja(a) {
   const n = /^custom(\d+)$/.exec(a.kind);
@@ -561,6 +566,7 @@ async function ponukaOsoby(k) {
     id === uvodnaOsoba
       ? [{ ikona: "domov", text: "Zrušiť úvodnú osobu", popis: "Rodokmeň sa bude otvárať na zozname" }, () => nastavUvodnu(null)]
       : [{ ikona: "domov", text: "Nastaviť ako úvodnú osobu", popis: "Rodokmeň sa bude otvárať na nej" }, () => nastavUvodnu(id)],
+    osoby.length > 1 && [{ ikona: "zluc", text: "Zlúčiť s inou osobou", popis: "Keď je v rodokmeni zapísaná dvakrát" }, () => zlucSInou(k)],
     [{ ikona: "pdf", text: "Karta do PDF", popis: "Strom do PDF uložíš priamo v strome" }, () => exportKarty(k)],
     !k.locked && osoby.length > 1 && [{ ikona: "kos", text: "Odstrániť osobu", trieda: "odstranit" }, () => zmazOsobu(k)],
   ].filter(Boolean));
@@ -661,6 +667,7 @@ function obsahKarty(k) {
     cast("Život", oddiel("Život", zoznamUdajov([...ineMena, ...udalostiNaKarte(k).map(udalost)]), hrobNaKarte(k)), k, ["uprav", "Upraviť: Život", () => upravOsobu(k, "Narodenie")]),
     cast("Údaje", oddiel("Ďalšie údaje", zoznamUdajov(k.attributes.map((a) => udaj(nazovUdaja(a), a.value)))), k, ["uprav", "Upraviť: Údaje", () => upravOsobu(k, "Ďalšie údaje a kontakty")]),
     cast("Poznámky", oddiel("Poznámky", k.notes.map((n) => p("p", { class: "udaj" }, n.kind === "registry" ? `Matriky: ${n.text}` : n.text))), k, ["uprav", "Upraviť: Poznámky", () => upravOsobu(k, "Poznámky")]),
+    oddielPramenov(k),
     oddielFotiek(k),
   ].filter(Boolean);
 }
@@ -703,7 +710,7 @@ async function krok(spat) {
     const popis = spat ? historia.undo : historia.redo;
     prevezmi(await invoke("krok", { spat }));
     ozvena(`${spat ? "Vrátené" : "Znova"}: ${popis ?? ""}`, false);
-    if (!$("prehlad").hidden) await ukazPrehlad();
+    if (!$("prehlad").hidden) await obnovPrehlad();
     else obnovKartu();
   } catch (e) {
     await ohlas(e);
@@ -812,7 +819,14 @@ addEventListener("popstate", (e) => {
     if (formular) return void vojdi({ stav: "formular", id: otvorena });
   }
   if (s?.stav === "prehlad") {
-    if ($("prehlad").hidden) ukazPrehlad();
+    if (formular?.zmeneny) {
+      vojdi({ stav: "formular", id: otvorena });
+      smiemOdist().then((ano) => { if (ano) history.back(); });
+      return;
+    }
+    formular = null;
+    const teraz = $("prehlad").hidden ? null : $("prehlad").dataset.pramen ?? "";
+    if (teraz !== String(s.pramen ?? "")) obnovPrehlad();
     return;
   }
   zavriPrehlad();

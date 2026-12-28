@@ -20,6 +20,8 @@ Vytvára ho `app/examples/vzorka.rs` (`cargo run -p rodokmen --example vzorka`),
 
 `Hrob_s_polohou.jpg` má v hlavičke polohu ako z fotoaparátu: 49.43500, 18.78890.
 
+Po pridaní osoby Ján Vzorkovský, narodený 1897 v Čadci, je v Zdvojených osobách 1 dvojica so zhodou 90 % (bez miesta 80 %). Po zlúčení je osôb znova 26.
+
 ## Kde čo vyskúšať
 
 - Viac partnerov a deti s každým z nich: Ján Vzorkovský (manželky Mária a Helena)
